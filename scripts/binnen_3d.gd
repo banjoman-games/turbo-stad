@@ -129,12 +129,19 @@ func _bouw_kamer() -> void:
 	var slot: bool = r.get("op_slot", false)
 	var muur := Color(r.muur)
 
-	# Vloer + meubels: met het plaatje erop
+	# Vloer + meubels: met het plaatje erop. Meubels met een eigen model (koelkast,
+	# kledingkast, tv) komen in de effen-kleur-mesh `kl`.
 	var tex := SurfaceTool.new()
 	tex.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var kl := SurfaceTool.new()
+	kl.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_vlak(tex, Rect2(0, 0, RW, RH), 0.0)
-	for blok: Rect2 in fl.vast:
-		_meubel(tex, blok, _hoogte_van(blok))
+	var details: Dictionary = DETAILS.get("%s %d" % [spel.kamer, spel.vd], {})
+	for i in fl.vast.size():
+		if details.has(i):
+			_detail(kl, fl.vast[i], _hoogte_van(fl.vast[i], i), details[i][0], Color(details[i][1]))
+		else:
+			_meubel(tex, fl.vast[i], _hoogte_van(fl.vast[i], i))
 	if not slot and not r.get("geen_trap", false):
 		_trap(tex, Spel.TRAP)
 	var mi := MeshInstance3D.new()
@@ -143,8 +150,6 @@ func _bouw_kamer() -> void:
 	_kamer.add_child(mi)
 
 	# Muren (effen kleur) met de uitgang onderin
-	var kl := SurfaceTool.new()
-	kl.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_doos(kl, Rect2(-MUUR_DIK, -MUUR_DIK, RW + 2 * MUUR_DIK, MUUR_DIK * 2), MUUR_HOOG, muur)
 	_doos(kl, Rect2(-MUUR_DIK, 0, MUUR_DIK * 2, RH), MUUR_HOOG, muur)
 	_doos(kl, Rect2(RW - MUUR_DIK, 0, MUUR_DIK * 2, RH), MUUR_HOOG, muur)
@@ -171,8 +176,51 @@ func _bouw_kamer() -> void:
 	_kamer.add_child(muren)
 
 
-## Hoe hoog is een meubel? Lange dunne dingen zijn tussenmuren, de rest tafelhoogte tot kasthoogte.
-func _hoogte_van(r: Rect2) -> float:
+## Echte hoogte (in pixels) van elk meubel, in dezelfde volgorde als `vast` in spel_binnen.gd.
+## Ter vergelijking: je poppetje is ~36 hoog, de muur 64. Pas gerust aan!
+const HOOGTES := {
+	"home 0": [60, 22, 16, 13, 12],          # koelkast, aanrecht, bank, salontafel, tv-meubel
+	"home 1": [14, 60, 64, 56, 14, 20],      # bed, kledingkast, tussenmuur, douche, wc, wastafel
+	"home 2": [40, 16, 20, 24],              # kluis, spelcomputer, oude dozen, telescoop
+	"shop 0": [20, 24, 22],                  # boodschappen, snackbar, kassa
+	"shop 1": [40, 40, 40, 40],              # schappen met gadgets
+	"shop 2": [36, 36, 36],                  # helmen, vesten, parachutes
+	"cell 0": [12, 14, 18],                  # bed, wc, tafel
+	"cell 1": [40, 10, 10, 60],              # stang, bankjes, wachttoren
+	"islecell 0": [12, 48, 18],              # brits, raam, eettafel
+	"islecell 1": [26, 26, 22],              # twee doelen, water
+	"escape 0": [60, 20],                    # wachttoren, kist
+	"villa 0": [20, 40, 16, 26],             # bureau, kluis, leren bank, bar
+	"villa 1": [16, 2],                      # groot bed, zwembad (rand)
+	"rhome 0": [14, 60, 16, 12],             # bed, koelkast, bank, tv-meubel
+	"rhome 1": [48, 50, 40, 12],             # arcadekasten, basket, darts, zitzakken
+	"rhome 2": [22, 8, 26],                  # barbecue, ligbedden, telescoop
+	"burgle 0": [14, 26, 20, 60],            # bed, dressoir, bureau, kast
+	"gym 0": [18, 22, 44, 30, 14],           # loopbanden, gewichten, bokszak, water, bank
+	"rcshop 0": [24, 46, 46],                # toonbank, vitrines
+	"bank 0": [30, 56],                      # loketten, kluis
+	"bank 1": [30, 30],                      # rekken met goud
+}
+
+
+## Meubels met een eigen 3D-model: nummer in `vast` -> [soort, kleur].
+const DETAILS := {
+	"home 0": {0: ["koelkast", "#e9eef2"], 4: ["tv", "#3ff2ff"]},
+	"home 1": {1: ["kast", "#a0703f"]},
+	"rhome 0": {1: ["koelkast", "#e9eef2"], 3: ["tv", "#ff3fd8"]},
+	"burgle 0": {3: ["kast", "#3a3a4a"]},
+	"home 2": {0: ["kluis", "#6b7280"], 1: ["spel", "#ff3fd8"]},
+	"villa 0": {1: ["kluis", "#4b5563"]},
+	"bank 0": {1: ["kluis", "#6b7280"]},
+}
+
+
+## Hoe hoog is meubel nummer i? Uit de tabel, anders een vuistregel:
+## lange dunne dingen zijn tussenmuren, de rest tafelhoogte tot kasthoogte.
+func _hoogte_van(r: Rect2, i: int) -> float:
+	var lijst: Array = HOOGTES.get("%s %d" % [spel.kamer, spel.vd], [])
+	if i < lijst.size():
+		return lijst[i]
 	var dun := minf(r.size.x, r.size.y)
 	var lang := maxf(r.size.x, r.size.y)
 	if dun <= 18 and lang >= 100:
@@ -207,6 +255,96 @@ func _meubel(st: SurfaceTool, r: Rect2, h: float) -> void:
 		for v in [[p, 0.0, uv_p], [q, h, uv_q], [q, 0.0, uv_q], [p, 0.0, uv_p], [p, h, uv_p], [q, h, uv_q]]:
 			st.set_uv(Vector2(v[2].x / RW, v[2].y / RH))
 			st.add_vertex(_p3(v[0], v[1]))
+
+
+## Een meubel met een eigen model. De voorkant is de kant die van de dichtstbijzijnde muur af wijst.
+func _detail(st: SurfaceTool, r: Rect2, h: float, soort: String, kleur: Color) -> void:
+	var muren := {Vector2.RIGHT: r.position.x, Vector2.LEFT: RW - r.end.x, Vector2.DOWN: r.position.y, Vector2.UP: RH - r.end.y}
+	var n: Vector2 = Vector2.DOWN
+	for richting in muren:
+		if muren[richting] < muren[n]:
+			n = richting
+	var t := Vector2(-n.y, n.x)
+	var diepte := absf(n.x) * r.size.x + absf(n.y) * r.size.y
+	var breed := absf(t.x) * r.size.x + absf(t.y) * r.size.y
+	var voor := r.get_center() + n * diepte / 2  # midden van de voorkant
+	match soort:
+		"koelkast":
+			# Smal en hoog, in de hoek; de rest van de plek wordt aanrecht
+			var kb := minf(56.0, breed)
+			var hoek_kant := 1.0 if _bij_muur(voor + t * breed / 2) < _bij_muur(voor - t * breed / 2) else -1.0
+			var km := voor + t * hoek_kant * (breed - kb) / 2  # midden voorkant koelkast
+			_plaat(st, km, -n, t, 0, kb, diepte, 0, h, kleur)
+			_plaat(st, km, n, t, 0, kb + 0.5, 0.6, 0, 3, Color("#6b7280"))                         # plint
+			_plaat(st, km, n, t, 0, kb + 0.5, 0.8, h * 0.64, h * 0.64 + 1.5, Color("#8a949e"))     # naad tussen de deuren
+			_plaat(st, km, n, t, -hoek_kant * kb * 0.34, 3, 3, h * 0.72, h * 0.92, Color("#b8c0c8"))  # greep vriesvak
+			_plaat(st, km, n, t, -hoek_kant * kb * 0.34, 3, 3, h * 0.3, h * 0.56, Color("#b8c0c8"))   # greep koelvak
+			if breed - kb > 4:
+				var ab := breed - kb
+				var am := voor - t * hoek_kant * kb / 2
+				var hout := Color("#b0805a")
+				_plaat(st, am, -n, t, 0, ab, diepte, 0, 20, hout)
+				_plaat(st, am, -n, t, 0, ab, diepte, 20, 22, Color("#d8d2c8"))                       # werkblad
+				_plaat(st, am, n, t, 0, 1.2, 0.8, 3, 18, hout.darkened(0.35))                        # naad tussen de deurtjes
+		"kast":
+			_doos(st, r, h, kleur)
+			_plaat(st, voor, n, t, 0, breed + 0.5, 0.6, 0, 4, kleur.darkened(0.35))                    # plint
+			_plaat(st, voor, n, t, 0, breed + 2, 1.5, h - 3, h, kleur.lightened(0.15))                 # rand bovenop
+			_plaat(st, voor, n, t, 0, 1.5, 0.8, 4, h - 3, kleur.darkened(0.45))                        # naad tussen de deuren
+			for kant in [-1.0, 1.0]:
+				_plaat(st, voor, n, t, kant * 5, 2.5, 2.5, h * 0.45, h * 0.6, Color("#e8c070"))      # knopjes
+		"kluis":
+			_doos(st, r, h, kleur)
+			var deur := kleur.darkened(0.25)
+			var goud := Color("#ffd23f")
+			_plaat(st, voor, n, t, 0, breed - 8, 1.5, 4, h - 4, deur)                              # zware deur
+			for k in [-1.0, 1.0]:
+				_plaat(st, voor, n, t, -(breed / 2 - 6), 2, 2.5, h * 0.5 + k * h * 0.28 - 2, h * 0.5 + k * h * 0.28 + 2, kleur.lightened(0.2))  # scharnieren
+			var knop := maxf(9.0, h * 0.28)  # grotere kluis, grotere knop
+			_plaat(st, voor + n * 1.5, n, t, 0, knop, 2, h * 0.55 - knop / 2, h * 0.55 + knop / 2, goud)  # draaiknop
+			_plaat(st, voor + n * 3.5, n, t, 0, knop / 3, 1.2, h * 0.55 - knop / 6, h * 0.55 + knop / 6, goud.darkened(0.4))  # midden van de knop
+			if knop > 12:  # spaken van het grote wiel
+				_plaat(st, voor + n * 3.5, n, t, 0, knop * 1.5, 1, h * 0.55 - 1, h * 0.55 + 1, goud)
+				_plaat(st, voor + n * 3.5, n, t, 0, 2, 1, h * 0.55 - knop * 0.75, h * 0.55 + knop * 0.75, goud)
+			_plaat(st, voor + n * 1.5, n, t, breed * 0.25, 2, 4, h * 0.3, h * 0.45, Color("#d1d5db"))  # hendel
+		"tv", "spel":
+			# Vloerkleed over de hele plek, met een randje
+			var rug := Color("#7a5a8a") if soort == "tv" else Color("#3a5a7a")
+			_doos(st, r, 0.5, rug.darkened(0.25))
+			_doos(st, r.grow(-5), 0.7, rug)
+			# Een kort meubel tegen de muur
+			var mb := breed * 0.7
+			var md := minf(diepte, 34.0)
+			var rug_mid := r.get_center() - n * diepte / 2  # midden van de achterkant (bij de muur)
+			var mvoor := rug_mid + n * md                    # midden van de voorkant van het meubel
+			var meubel := Color("#6b4a32")
+			_plaat(st, mvoor, -n, t, 0, mb, md, 0, h, meubel)
+			for k in [-1.0, 0.0, 1.0]:  # laatjes
+				_plaat(st, mvoor, n, t, k * mb * 0.3, mb * 0.27, 0.6, 2.5, h - 2.5, meubel.lightened(0.12))
+			var achter := rug_mid + n * 10  # het scherm staat achteraan op het meubel
+			_plaat(st, achter, n, t, 0, 14, 8, h, h + 4, Color("#1d1d26"))                             # voetje
+			_plaat(st, achter, n, t, 0, mb * 0.95, 4, h + 4, h + 42, Color("#1d1d26"))                 # scherm
+			_plaat(st, achter + n * 4, n, t, 0, mb * 0.95 - 5, 0.8, h + 7, h + 39, kleur.darkened(0.15))  # beeld
+			if soort == "spel":
+				# De spelconsole vooraan op het meubel, met gekleurde knopjes
+				var c := rug_mid + n * (md - 15)
+				_plaat(st, c, n, t, 0, 30, 14, h, h + 6, Color("#2b2b3a"))
+				var cv := c + n * 14
+				_plaat(st, cv, n, t, -6, 3.5, 0.8, h + 1.5, h + 4.5, Color("#ffe23f"))
+				_plaat(st, cv, n, t, 6, 3.5, 0.8, h + 1.5, h + 4.5, Color("#3ff2ff"))
+
+
+## Hoe ver is een plek van de dichtstbijzijnde muur?
+func _bij_muur(p: Vector2) -> float:
+	return minf(minf(p.x, RW - p.x), minf(p.y, RH - p.y))
+
+
+## Een plaatje of blokje tegen een vlak: `mid` = plek op het vlak, n = naar voren, t = opzij.
+## `langs` schuift opzij, `diep` = hoe ver het naar voren uitsteekt, van..tot = hoogte.
+func _plaat(st: SurfaceTool, mid: Vector2, n: Vector2, t: Vector2, langs: float, breed: float, diep: float, van: float, tot: float, kleur: Color) -> void:
+	var midden := mid + t * langs + n * diep / 2
+	var maat := Vector2(absf(t.x) * breed + absf(n.x) * diep, absf(t.y) * breed + absf(n.y) * diep)
+	_doos(st, Rect2(midden - maat / 2, maat), tot - van, kleur, van)
 
 
 ## De normaal van een zijkant van p naar q (hoeken met de klok mee, van bovenaf gezien).
