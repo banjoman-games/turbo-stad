@@ -105,7 +105,6 @@ func _draw() -> void:
 	for tr in spel.treinen:
 		_blokje(spel.spoor_punt(tr.s).p, tr.kleur, 5)
 	_blokje(Spel.GARAGE, Color("#5df2ff"))
-	_blokje(Spel.RCSHOP, Color("#5df2ff"), 4)
 	# Je route naar de gekozen bestemming
 	if spel.route.size() > 1:
 		var lijn := PackedVector2Array()

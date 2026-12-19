@@ -525,7 +525,7 @@ func _werk_speler_bij() -> void:
 		elif spel.op_dak:
 			_poppetje.position.y = 120 * S
 		elif spel.klimt:
-			_poppetje.position.y = 26 * S  # boven op het hek
+			_poppetje.position.y = spel.klim * 42 * S  # omhoog langs het hek (de bovenste leuning zit op 40)
 		return
 	if not _speler_model.visible:
 		return
@@ -1886,8 +1886,8 @@ func _werk_lucht_bij(uur: float, dk: float) -> void:
 ## Schijven bij de belangrijke deuren, zodat je ze in 3D ook ziet.
 func _maak_schijven() -> void:
 	var plekken := [[Spel.THUIS, "#7dff8a"], [Spel.ZIEKENHUIS, "#ff4d5e"], [Spel.GARAGE, "#5df2ff"],
-		[Spel.GYM, "#ff9f1c"], [Spel.FASTFOOD, "#ffd23f"], [Spel.MISSIEBORD, "#c77dff"], [Spel.HANGAR, "#ffd23f"], [Spel.RACE_START, "#ff8a1f"],
-		[Spel.RCSHOP, "#5df2ff"], [Spel.HELIWINKEL, "#ffd23f"], [Spel.BANK, "#14532d"], [Spel.VILLA, "#ffd23f"],
+		[Spel.GYM, "#ff9f1c"], [Spel.MISSIEBORD, "#c77dff"], [Spel.HANGAR, "#ffd23f"], [Spel.RACE_START, "#ff8a1f"],
+		[Spel.HELIWINKEL, "#ffd23f"], [Spel.BANK, "#14532d"], [Spel.VILLA, "#ffd23f"],
 		[Spel.RHUIS, "#ff8a1f"], [Spel.BRIEVENBUS, "#e11d48"]]
 	for st in spel.stations:
 		plekken.append([st.pos, "#ff5dd2"])

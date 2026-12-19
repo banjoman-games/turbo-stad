@@ -51,11 +51,15 @@ static func ster(ci: CanvasItem, midden: Vector2, straal: float, kleur: Color) -
 
 
 ## Een poppetje van bovenaf, met kleding uit een outfit-Dictionary.
-static func poppetje(ci: CanvasItem, p: Vector2, hoek: float, loop: float, o: Dictionary, helm := false, vest := false, groot := false) -> void:
-	var k := 1.2 if groot else 0.85  # buiten iets kleiner (naast de grote auto's), binnen groter
+static func poppetje(ci: CanvasItem, p: Vector2, hoek: float, loop: float, o: Dictionary, helm := false, vest := false, groot := false, hoog := 0.0) -> void:
+	var k := (1.2 if groot else 0.85) * (1 + 0.35 * hoog)  # buiten iets kleiner; op een hek groter (dichterbij)
 	var zwaai := sin(loop * 0.25) * 4
+	if hoog > 0:  # schaduw op de grond, een eind opzij
+		ci.draw_set_transform(p + Vector2(10, 8) * hoog, 0, Vector2(k, k))
+		ci.draw_circle(Vector2.ZERO, 9, Color(0, 0, 0, 0.3))
 	ci.draw_set_transform(p, hoek, Vector2(k, k))
-	ci.draw_circle(Vector2(2, 3), 10, Color(0, 0, 0, 0.3))
+	if hoog == 0:
+		ci.draw_circle(Vector2(2, 3), 10, Color(0, 0, 0, 0.3))
 	ci.draw_rect(Rect2(-4 + zwaai, -7, 7, 4), Color(o.pants))
 	ci.draw_rect(Rect2(-4 - zwaai, 3, 7, 4), Color(o.pants))
 	vorm(ci, ellips(Vector2.ZERO, Vector2(6, 10)), Color(o.shirt), RAND, 2)
@@ -79,7 +83,13 @@ static func poppetje(ci: CanvasItem, p: Vector2, hoek: float, loop: float, o: Di
 	ci.draw_set_transform(Vector2.ZERO, 0)
 
 
+## Hoe groot iets hoog in de lucht eruitziet: boven 1 groeit het nog maar een beetje.
+static func zicht(h: float) -> float:
+	return h if h <= 1.0 else 1.0 + (h - 1.0) * 0.15
+
+
 static func vliegtuig(ci: CanvasItem, p: Vector2, hoek: float, kleur: Color, hoogte: float, politie := false, schaal := 1.6) -> void:
+	hoogte = zicht(hoogte)
 	if kleur == Stad.JET_KLEUR:
 		straaljager(ci, p, hoek, hoogte)
 		return
@@ -110,6 +120,7 @@ static func vliegtuig(ci: CanvasItem, p: Vector2, hoek: float, kleur: Color, hoo
 
 ## Een straaljager: puntige neus, driehoekige (delta)vleugels en twee staartvinnen.
 static func straaljager(ci: CanvasItem, p: Vector2, hoek: float, hoogte: float) -> void:
+	hoogte = zicht(hoogte)
 	var k := (1 + 0.4 * hoogte) * 1.5
 	var sh := hoogte * 45
 	var romp := PackedVector2Array([Vector2(34, 0), Vector2(20, -4), Vector2(-24, -5), Vector2(-28, 0), Vector2(-24, 5), Vector2(20, 4)])
@@ -181,6 +192,7 @@ static func boot(ci: CanvasItem, p: Vector2, hoek: float, politie: bool, inzitte
 
 ## Parachute boven het poppetje.
 static func parachute(ci: CanvasItem, p: Vector2, hoogte: float) -> void:
+	hoogte = zicht(hoogte)
 	var k := 1 + hoogte * 0.8
 	var ox := hoogte * 40
 	ci.draw_colored_polygon(ellips(p + Vector2(ox, ox * 0.8), Vector2(26 * k, 18 * k)), Color(0, 0, 0, 0.2))

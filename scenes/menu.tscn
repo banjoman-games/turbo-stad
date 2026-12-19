@@ -183,6 +183,6 @@ theme_override_font_sizes/font_size = 15
 text = "Pijltjes of WASD: gas, rem en sturen · Spatie: turbo/rennen
 E: uitstappen, instappen, stelen of iets doen · F/Q: gadget
 R: beroven · B: omkleden · C: personage · T: radio · H: toeter
-K: kaart · G: RC-vliegtuig · P: telefoon · M: muziek
+K: kaart · G: RC-vliegtuig · Z/X: hoger/lager vliegen · P: telefoon · M: muziek
 V: 2D/3D · Esc: opslaan en naar het menu"
 horizontal_alignment = 1

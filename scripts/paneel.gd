@@ -556,9 +556,9 @@ func _teken_kaart() -> void:
 	var s := c.size
 	var naar := func(p: Vector2) -> Vector2: return p / (Vector2(Stad.NX, Stad.NY) * Stad.T) * s
 	c.draw_texture_rect(_kaart_tex, Rect2(Vector2.ZERO, s), false)
-	var plekken := [[Spel.THUIS, "#7dff8a", "Thuis"], [Spel.WINKEL, "#ffd23f", "Winkel"], [Spel.ZIEKENHUIS, "#ff4d5e", "Ziekenhuis"],
+	var plekken := [[Spel.THUIS, "#7dff8a", "Thuis"], [Spel.WINKEL, "#ffd23f", "Winkelcentrum"], [Spel.ZIEKENHUIS, "#ff4d5e", "Ziekenhuis"],
 		[Spel.GARAGE, "#5df2ff", "Garage"], [Spel.DEPOT, "#ff8a1f", "Depot"], [Spel.VILLA, "#c77dff", "Villa"],
-		[Spel.BANK, "#7dff8a", "Bank"], [Spel.GYM, "#ff9f1c", "Gym"], [Spel.FASTFOOD, "#ffd23f", "Burger"], [Spel.RCSHOP, "#5df2ff", "RC"], [Spel.RACE_START, "#ff8a1f", "Circuit"],
+		[Spel.BANK, "#7dff8a", "Bank"], [Spel.GYM, "#ff9f1c", "Gym"], [Spel.RACE_START, "#ff8a1f", "Circuit"],
 		[Spel.HANGAR, "#ffffff", "Vliegveld"], [Spel.GEVANGENIS_DEUR, "#9ca3af", "Gevangenis"]]
 	var font := ThemeDB.fallback_font
 	for st in spel.stations:

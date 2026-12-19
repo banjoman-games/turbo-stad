@@ -25,6 +25,8 @@ var kamer := ""              ## "" = buiten in de stad
 var vd := 0                  ## verdieping
 var kpos := Vector2.ZERO     ## jouw plek in de kamer
 var khoek := 0.0
+var in_centrum := false   ## ben je via de hal van het winkelcentrum een winkel in gegaan?
+const CENTRUM_DEUREN := {"shop": 120.0, "rcshop": 320.0, "fastfood": 520.0}   ## x van elke winkeldeur in de hal
 var kloop := 0.0
 var toast := ""              ## tekstje onder de kamer
 var toast_t := 0
@@ -68,10 +70,16 @@ func ga_binnen(k: String) -> void:
 	vd = 0
 	kpos = Vector2(RW / 2, RH - 50)
 	khoek = -PI / 2
+	# Staat er iets op de ingang? Schuif dan op naar de dichtstbijzijnde vrije plek
+	var stap := 0
+	while not kamer_vrij(kpos.x, kpos.y) and stap < 40:
+		stap += 1
+		kpos = Vector2(RW / 2 + (stap % 2 * 2 - 1) * (stap / 2) * 12.0, RH - 50 - (stap / 8) * 12.0)
 	var welkom := {"home": "Welkom thuis! Je huis heeft 3 verdiepingen.", "villa": "Welkom in je villa, baas!",
 		"rhome": "Welkom in je eigen huis, Ronnie!", "bank": "Welkom bij de Turbo Bank",
 		"gym": "Welkom bij Sportschool Spierbal! Loop naar de loopband of de gewichten.",
-		"rcshop": "Welkom in de RC-vliegshop van Ruud!", "fastfood": "Welkom bij Turbo Burger! Bestel bij de toonbank.", "shop": "Welkom in de winkel! Er zijn 3 verdiepingen."}
+		"rcshop": "Welkom in de RC-vliegshop van Ruud!", "fastfood": "Welkom bij Turbo Burger! Bestel bij de toonbank.",
+		"winkelcentrum": "Welkom in Winkelcentrum De Turbo!", "shop": "Welkom in de winkel! Er zijn 3 verdiepingen."}
 	if k == "burgle":
 		zeg("Ssst... de bewoners slapen. Pak de spullen en wees stil!" if donker() > 0.5
 			else "Pas op, het is dag: de bewoners zijn thuis! Wees heel stil.")
@@ -81,6 +89,14 @@ func ga_binnen(k: String) -> void:
 
 func ga_naar_buiten() -> void:
 	var k := kamer
+	if in_centrum and CENTRUM_DEUREN.has(k):
+		# Uit een winkel: terug de hal in, voor de deur van die winkel
+		ga_binnen("winkelcentrum")
+		in_centrum = true
+		kpos = Vector2(CENTRUM_DEUREN[k], 100)
+		khoek = PI / 2
+		return
+	in_centrum = false
 	kamer = ""
 	snelheid = Vector2.ZERO
 	if k == "burgle":
@@ -641,15 +657,34 @@ func _maak_kamers() -> void:
 	for k in plekken_ff.size():
 		plekken_ff[k].p = Vector2(140 + k * 120, 150)
 	var ijs: Dictionary = bestel.call("IJsje", 3, 8, 6, "Een softijsje met spikkels! Honger +8, slaap +6")
-	ijs.p = Vector2(RW - 110, 230)
+	ijs.p = Vector2(RW - 110, 160)
 	plekken_ff.append(ijs)
-	plekken_ff.append({"p": Vector2(140, RH - 80), "t": "In de ballenbak springen", "f": func():
+	plekken_ff.append({"p": Vector2(140, RH - 55), "t": "In de ballenbak springen", "f": func():
 		energie = maxf(0, energie - 2)
 		zeg(["Wiiie! Ballen overal!", "Je duikt de ballenbak in. Waar zijn je schoenen?", "Plons! Een zee van ballen."].pick_random())})
 	kamers.fastfood = {"stijl": "tile", "muur": "#b91c1c", "geen_trap": true, "floors": [
 		{"naam": "Turbo Burger",
-			"vast": [_r(70, 40, 500, 60), _r(RW - 90, 170, 60, 70), _r(40, RH - 150, 200, 60), _r(300, 220, 70, 44), _r(420, 220, 70, 44), _r(300, 320, 70, 44), _r(420, 320, 70, 44)],
+			"vast": [_r(70, 40, 500, 60), _r(RW - 74, 130, 50, 60), _r(40, RH - 150, 200, 60), _r(380, 220, 70, 44), _r(480, 220, 70, 44), _r(380, 310, 70, 44), _r(480, 310, 70, 44)],
 			"plekken": plekken_ff}]}
+
+	# Winkelcentrum De Turbo: een hal met een fontein en drie winkeldeuren
+	var plekken_wc: Array = []
+	for k in CENTRUM_DEUREN:
+		var naam: String = {"shop": "de Winkel (3 verdiepingen)", "rcshop": "RC-vliegshop Ruud", "fastfood": "Turbo Burger"}[k]
+		var doel: String = k
+		plekken_wc.append({"p": Vector2(CENTRUM_DEUREN[k], 92), "t": "Naar " + naam, "f": func():
+			ga_binnen(doel)
+			in_centrum = true})
+	plekken_wc.append({"p": Vector2(RW / 2, 300), "t": "Een muntje in de fontein gooien (€1)", "f": func():
+		if geld >= 1:
+			geld -= 1
+			zeg(["Plons! Je doet een wens...", "Het muntje glinstert op de bodem.", "Misschien word je ooit de baas van de stad!"].pick_random())
+		else:
+			zeg("Je hebt geen muntje meer!")})
+	kamers.winkelcentrum = {"stijl": "tile", "muur": "#86198f", "geen_trap": true, "floors": [
+		{"naam": "Winkelcentrum De Turbo",
+			"vast": [_r(14, 14, RW - 28, 50), _r(RW / 2 - 50, 190, 100, 80), _r(110, 250, 90, 26), _r(RW - 200, 250, 90, 26), _r(30, 120, 40, 40), _r(RW - 70, 120, 40, 40)],
+			"plekken": plekken_wc}]}
 
 	kamers.gym = {"stijl": "rubber", "muur": "#3b2a1a", "geen_trap": true, "floors": [
 		{"naam": "Sportschool Spierbal",

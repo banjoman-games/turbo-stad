@@ -42,6 +42,9 @@ var trein_rit = null                   ## Dictionary: van, naar, fase (wacht/rit
 var station_nu := 0                    ## voor het stationsvenster
 
 var val_vliegtuig = null               ## een vliegtuig waar je uit bent gesprongen
+var vlieg_doel := 1.0                  ## de hoogte waar je vliegtuig naartoe gaat (Z = hoger, X = lager)
+const MAX_HOOGTE := 4.0                ## 4 x 160 px: hoog genoeg om over de wolkenkrabbers te vliegen
+var _vlieg_bots := 0
 var _politie_vlieg_t := 0
 var heb_vliegtuig := false
 var heb_heli := false
@@ -266,16 +269,56 @@ func grond_ok(p: Vector2) -> bool:
 
 
 func _vlieg_beweeg() -> void:
+	if _vlieg_bots > 0:
+		_vlieg_bots -= 1
 	var nieuw := pos + snelheid
-	if hoogte < 0.3:
+	if hoogte < 0.1:
 		if _vrij(nieuw) and stad.tegel_op(nieuw) != Stad.MUUR:
 			pos = nieuw
 		else:
+			if absf(vlieg_snelheid) > 3:
+				_vlieg_crash(absf(vlieg_snelheid) * 3)
 			vlieg_snelheid *= -0.3
+	elif stad.gebouw_hoogte(nieuw) > hoogte * 160:
+		# Tegen een gebouw gevlogen!
+		_vlieg_crash(clampf(absf(vlieg_snelheid) * 5, 10, 45))
+		if soort == "heli":
+			vlieg_snelheid *= -0.4
+		else:
+			hoek += PI  # het vliegtuig kaatst terug
+			vlieg_snelheid = maxf(2.6, absf(vlieg_snelheid) * 0.5)
 	elif stad.tegel_op(nieuw) != Stad.MUUR:
 		pos = nieuw
 	else:
 		hoek += 0.08
+
+
+## Schade aan je vliegtuig of helikopter. Kapot in de lucht? Dan stort hij neer en hang jij aan je noodparachute.
+func _vlieg_crash(n: float) -> void:
+	if _vlieg_bots > 0:
+		return
+	_vlieg_bots = 30
+	_bots_pauze = 40  # voor het geluid en de vonken
+	auto_hp = maxf(0, auto_hp - n * (1 - 0.25 * upgrades.pantser))
+	zweef(pos, "KRAK!")
+	if auto_hp > 0:
+		melding.emit("Au! Je vliegtuig is beschadigd (%d%%)" % roundi(auto_hp))
+		return
+	var naam := "helikopter" if soort == "heli" else "vliegtuig"
+	if hoogte > 0.15:
+		val_vliegtuig = {"x": pos.x, "y": pos.y, "a": hoek, "sp": maxf(1.5, absf(vlieg_snelheid)),
+			"hoogte": hoogte, "kleur": auto_kleur, "eigen": eigen_vliegtuig, "soort": soort}
+		parachute = clampf(hoogte, 0.3, MAX_HOOGTE)
+		melding.emit("Je %s is kapot! Gelukkig heb je een noodparachute" % naam)
+	else:
+		wrakken.append({"pos": pos, "hoek": hoek, "type": "sedan"})
+		melding.emit("Je %s is kapot!" % naam)
+	te_voet = true
+	soort = "auto"
+	hoogte = 0
+	vlieg_snelheid = 0
+	snelheid = Vector2.ZERO
+	auto_hp = 100
 
 
 func _vliegtuig_tik() -> void:
@@ -297,12 +340,22 @@ func _vliegtuig_tik() -> void:
 	hoek += in_stuur * (0.045 if hoogte > 0.5 else 0.035 * minf(1, absf(sp) / 2))
 	snelheid = Vector2(cos(hoek), sin(hoek)) * sp
 	var was := hoogte
-	if sp > 4.6:
-		hoogte = minf(1, was + 0.015)
-	elif sp < 3.4 and grond_ok(pos):
-		hoogte = maxf(0, was - 0.015)
+	if was == 0:
+		if sp > 4.6:  # hard genoeg: opstijgen
+			hoogte = 0.015
+			vlieg_doel = maxf(vlieg_doel, 1.0)
+	else:
+		# Zelf de hoogte kiezen met Z (hoger) en X (lager)
+		vlieg_doel = clampf(vlieg_doel + in_hoogte * 0.012, 0.0, MAX_HOOGTE)
+		if sp < 3.4:
+			vlieg_doel = maxf(0, vlieg_doel - 0.015)  # te langzaam: je zakt
+		elif sp > 4.6 and vlieg_doel < 0.3:
+			vlieg_doel = 0.3
+		var laagste := 0.0 if grond_ok(pos) else 0.08  # alleen landen op de grond, niet in zee
+		var doel := maxf(vlieg_doel, laagste)
+		hoogte = move_toward(was, doel, 0.015)
 	if was == 0 and hoogte > 0:
-		melding.emit("Opgestegen!")
+		melding.emit("Opgestegen! Z = hoger, X = lager")
 	if was > 0 and hoogte == 0:
 		melding.emit("Geland!")
 	_vlieg_beweeg()
@@ -329,8 +382,12 @@ func _heli_tik() -> void:
 	sp = clampf(sp, -2.2, top)
 	vlieg_snelheid = sp
 	var h := was
-	if in_turbo:
-		h = minf(1, h + 0.02)
+	if in_hoogte > 0:
+		h = minf(MAX_HOOGTE, h + 0.02)
+	elif in_turbo:
+		h = maxf(h, minf(1, h + 0.02))
+	elif in_hoogte < 0:
+		h = maxf(0.0 if grond_ok(pos) else 0.05, h - 0.02)
 	elif not in_gas and not in_rem and absf(sp) < 0.5:
 		h = maxf(0, h - 0.012) if grond_ok(pos) else maxf(minf(h, 0.4), h - 0.012)
 	hoogte = h
@@ -412,7 +469,7 @@ func spring() -> void:
 	val_vliegtuig = {"x": pos.x, "y": pos.y, "a": hoek, "sp": maxf(1.5 if soort == "heli" else 3.0, absf(vlieg_snelheid if vlieg_snelheid != 0 else 3.0)),
 		"hoogte": hoogte, "kleur": auto_kleur, "eigen": eigen_vliegtuig, "soort": soort}
 	te_voet = true
-	parachute = 1.0
+	parachute = clampf(hoogte, 0.4, MAX_HOOGTE)  # hoe hoger je springt, hoe langer je zweeft
 	soort = "auto"
 	hoogte = 0
 	snelheid = Vector2.ZERO

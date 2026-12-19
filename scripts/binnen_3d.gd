@@ -201,6 +201,7 @@ const HOOGTES := {
 	"bank 0": [30, 56],                      # loketten, kluis
 	"bank 1": [30, 30],                      # rekken met goud
 	"fastfood 0": [26, 40, 8, 14, 14, 14, 14],  # toonbank, ijsmachine, ballenbak, vier tafels
+	"winkelcentrum 0": [64, 14, 10, 10, 30, 30],  # winkelpuien, fontein, bankjes, planten
 }
 
 
@@ -213,6 +214,7 @@ const DETAILS := {
 	"home 2": {0: ["kluis", "#6b7280"], 1: ["spel", "#ff3fd8"]},
 	"villa 0": {1: ["kluis", "#4b5563"]},
 	"bank 0": {1: ["kluis", "#6b7280"]},
+	"winkelcentrum 0": {0: ["winkels", "#e5e7eb"]},
 }
 
 
@@ -308,6 +310,17 @@ func _detail(st: SurfaceTool, r: Rect2, h: float, soort: String, kleur: Color) -
 				_plaat(st, voor + n * 3.5, n, t, 0, knop * 1.5, 1, h * 0.55 - 1, h * 0.55 + 1, goud)
 				_plaat(st, voor + n * 3.5, n, t, 0, 2, 1, h * 0.55 - knop * 0.75, h * 0.55 + knop * 0.75, goud)
 			_plaat(st, voor + n * 1.5, n, t, breed * 0.25, 2, 4, h * 0.3, h * 0.45, Color("#d1d5db"))  # hendel
+		"winkels":
+			# Drie winkelpuien: deur, twee ramen, een gekleurde luifel en een naambord
+			_doos(st, r, h, kleur)
+			for w in [[120.0, "#d9a441"], [320.0, "#1e3a5f"], [520.0, "#e8412c"]]:
+				var langs: float = (w[0] - r.get_center().x) * t.x
+				var kl := Color(w[1])
+				_plaat(st, voor, n, t, langs, 40, 1, 0, 38, Color("#2b2f36"))            # deur
+				for kant in [-1.0, 1.0]:
+					_plaat(st, voor, n, t, langs + kant * 55, 44, 1, 10, 34, Color("#bfe3fa"))  # ramen
+				_plaat(st, voor, n, t, langs, 180, 10, 40, 43, kl)                    # luifel
+				_plaat(st, voor, n, t, langs, 150, 1.5, 46, 58, kl.darkened(0.2))      # naambord
 		"tv", "spel":
 			# Vloerkleed over de hele plek, met een randje
 			var rug := Color("#7a5a8a") if soort == "tv" else Color("#3a5a7a")

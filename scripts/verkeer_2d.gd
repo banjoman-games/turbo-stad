@@ -215,15 +215,13 @@ func _draw() -> void:
 		teken_auto(spel.pos, spel.hoek, spel.auto_kleur, spel.auto_type, true)
 	elif spel.te_voet and spel.gevangenis == null and spel.boot_rit == null and not (spel.trein_rit != null and spel.trein_rit.fase == "rit"):
 		var o: Dictionary = spel.outfit
-		Teken.poppetje(self, spel.pos, spel.hoek, spel.loop_fase, o, spel.voorraad.helm > 0 and o.helm, spel.voorraad.vest > 0 and o.vest)
+		Teken.poppetje(self, spel.pos, spel.hoek, spel.loop_fase, o, spel.voorraad.helm > 0 and o.helm, spel.voorraad.vest > 0 and o.vest, false, spel.klim)
 
 	# Vaste plekken: hangar, garage, heliwinkel, RC-shop, sportschool, ziekenhuis, thuis
 	_stippelcirkel(Spel.HANGAR, 22 + sin(tijd) * 3, Color("#ffd23f"), "€400", 12)
 	_stippelcirkel(Spel.GARAGE, 24 + sin(tijd) * 3, Color("#5df2ff"), "garage")
 	_stippelcirkel(Spel.HELIWINKEL, 24 + sin(tijd) * 3, Color("#ffd23f"), "heli €300", 12)
-	_stippelcirkel(Spel.RCSHOP, 22 + sin(tijd) * 3, Color("#5df2ff"), "RC", 14)
 	_stippelcirkel(Spel.GYM, 22 + sin(tijd) * 3, Color("#ff9f1c"), "gym")
-	_stippelcirkel(Spel.FASTFOOD, 22 + sin(tijd) * 3, Color("#ffd23f"), "burger", 12)
 	_stippelcirkel(Spel.ZIEKENHUIS, 20 + sin(tijd) * 3, Color("#ff4d5e"), "+", 20)
 	_stippelcirkel(Spel.THUIS, 20 + sin(tijd) * 3, Color("#7dff8a"), "deur")
 	for st in spel.stations:

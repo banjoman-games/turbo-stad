@@ -41,7 +41,7 @@ const BOTS_PUNTEN := [
 ## Belangrijke plekken (voor de minikaart en latere stappen)
 const DEPOT := Vector2(17 * T + T / 2.0, 5 * T + T / 2.0)
 const THUIS := Vector2(10 * T + T / 2.0, 12 * T + T / 2.0)
-const WINKEL := Vector2(2 * T + T / 2.0, 21 * T + T / 2.0)
+const WINKEL := Vector2(44.4 * T, 47 * T + T / 2.0)   ## ingang van het winkelcentrum (onder blok 5,5)
 const ZIEKENHUIS := Vector2(26 * T + T / 2.0, 21 * T + T / 2.0)
 const GARAGE := Vector2(49 * T + T / 2.0, 13 * T + T / 2.0)
 const POLITIEBUREAUS := [
@@ -187,6 +187,7 @@ var _bots_pauze := 0
 
 ## Invoer voor deze tik. Spel vult dit uit het toetsenbord, of de automatische piloot doet het.
 var in_gas := false
+var in_hoogte := 0.0   ## vliegen: +1 = hoger (Z), -1 = lager (X)
 var in_rem := false
 var in_stuur := 0.0
 var in_turbo := false
@@ -208,6 +209,7 @@ var soort := "auto"            ## waar zit je in: auto, heli of vliegtuig
 var hoogte := 0.0              ## 0 = op de grond, 1 = hoog in de lucht
 var vlieg_snelheid := 0.0
 var klimt := false   ## klim je nu over een hek?
+var klim := 0.0      ## hoe hoog je op het hek zit (0 = op de grond, 1 = bovenop)
 var parachute := -1.0          ## hoogte aan je parachute, of -1 als je er niet aan hangt
 var op_dak := false
 var vervoerd := false          ## je zit in het politiebusje of een bootje (je stuurt niet zelf)
@@ -475,10 +477,20 @@ func _loop() -> void:
 	turbo = maxf(0, turbo - 0.006) if rennen and beweegt else minf(1, turbo + 0.003)
 	if beweegt:
 		loop_fase += sp
-	# Over een hek klimmen gaat langzaam
-	klimt = stad.tegel_op(pos) == Stad.HEK
-	if klimt:
-		sp *= 0.35
+	# Over een hek klimmen: eerst omhoog klimmen, dan eroverheen, dan springen
+	var op_hek := stad.tegel_op(pos) == Stad.HEK
+	var naar_hek := beweegt and stad.tegel_op(pos + richting * 12) == Stad.HEK
+	if op_hek or naar_hek:
+		if klim < 1.0:
+			if beweegt:
+				klim = minf(1.0, klim + 0.022)   # ongeveer 3/4 seconde klimmen
+				loop_fase += 2.0
+			sp = 0.0 if naar_hek and not op_hek else sp * 0.2
+		else:
+			sp *= 0.5
+	else:
+		klim = maxf(0.0, klim - 0.09)   # naar beneden springen
+	klimt = klim > 0.0
 	snelheid = richting * sp
 	if _vrij_te_voet(pos + Vector2(snelheid.x, 0)):
 		pos.x += snelheid.x

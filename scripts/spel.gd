@@ -141,6 +141,7 @@ func _lees_invoer() -> void:
 	var s := Input.get_axis("links", "rechts")
 	if auto_rijden and (g or r or s != 0):
 		stop_auto_rijden("Auto-rijden uit: je stuurt zelf")
+	in_hoogte = Input.get_axis("dalen", "stijgen")
 	if not auto_rijden:
 		in_gas = g
 		in_rem = r
@@ -197,12 +198,8 @@ func _check_deuren() -> void:
 		koop_heli()
 	if pos.distance_to(BRIEVENBUS) < 30 and not brievenbus.is_empty():
 		haal_post()
-	if _deur("rcshop", RCSHOP, 30, 60):
-		ga_binnen("rcshop")
 	if _deur("gym", GYM, 30, 60):
 		ga_binnen("gym")
-	if _deur("fastfood", FASTFOOD, 30, 60):
-		ga_binnen("fastfood")
 	if _deur("hangar", HANGAR, 30, 60):
 		koop_vliegtuig()
 	for i in INBRAAK_HUIZEN.size():
@@ -234,7 +231,7 @@ func _check_deuren() -> void:
 		else:
 			melding.emit("Dit huis kost €2000. Ronnie heeft €%d op zak." % geld)
 	if _deur("winkel", WINKEL, 32, 50):
-		ga_binnen("shop")
+		ga_binnen("winkelcentrum")
 
 
 func _werk_hint_bij() -> void:
@@ -257,7 +254,7 @@ func _werk_hint_bij() -> void:
 		elif _dichtstbijzijnde_verkeer() >= 0:
 			hint = "E: auto stelen"
 	elif not is_lucht(soort) and pos.distance_to(WINKEL) < 70:
-		hint = "Stap uit (E) en loop de winkel in"
+		hint = "Stap uit (E) en loop het winkelcentrum in"
 	elif not is_lucht(soort):
 		for p in geparkeerd:
 			if p.get("soort", "auto") == "vliegtuig" and p.pos.distance_to(pos) < 120:

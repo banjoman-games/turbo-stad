@@ -30,7 +30,7 @@ const LUCHTHAVEN := Rect2i(106, 2, 24, 38)   ## grote luchthaven rechtsboven
 const BASIS := Rect2i(106, 50, 24, 38)       ## militair vliegveld rechtsonder
 const LH_BAAN := Rect2i(123, 4, 4, 34)       ## landingsbaan van de luchthaven
 const BASIS_BAAN := Rect2i(124, 52, 4, 34)   ## landingsbaan van de basis
-const FASTFOOD_BLOK := Vector2i(11, 5)       ## bouwblok met het fastfoodrestaurant Turbo Burger
+const FASTFOOD_BLOK := Vector2i(-1, -1)      ## Turbo Burger zit nu in het winkelcentrum (geen eigen blok meer)
 
 ## Een straaljager is een vliegtuig met precies deze kleur (zo gaat hij vanzelf mee
 ## bij instappen, uitstappen en opslaan). Weergaven tekenen hem dan als straaljager.
@@ -54,6 +54,7 @@ const GEBOUW_INFO := {
 	"depot": ["DEPOT", "#ff8a1f", 60],
 	"garage": ["GARAGE", "#0e7490", 55],
 	"gevangenis": ["GEVANGENIS", "#6b7280", 75],
+	"winkelcentrum": ["WINKELCENTRUM", "#a21caf", 80],
 }
 
 ## Blokken die nooit een park worden (hier staan bijzondere gebouwen)
@@ -61,6 +62,7 @@ const GEEN_PARK := [
 	Vector2i(0, 2), Vector2i(1, 1), Vector2i(3, 2), Vector2i(4, 4), Vector2i(2, 0),
 	Vector2i(6, 1), Vector2i(9, 6), Vector2i(8, 2), Vector2i(1, 8), Vector2i(10, 1),
 	Vector2i(5, 7), Vector2i(2, 6), Vector2i(3, 5), Vector2i(6, 5), Vector2i(4, 9), Vector2i(6, 6),
+	Vector2i(5, 5),  # winkelcentrum (kost net als een park één random-getal, dus de rest van de stad blijft gelijk)
 ]
 
 var tiles := PackedByteArray()
@@ -139,6 +141,7 @@ func _init() -> void:
 				"ziekenhuis": blk.kleur = Color("#eef2f5")
 				"thuis": blk.kleur = Color("#c95b4a")
 				"winkel": blk.kleur = Color("#3d5a80")
+				"winkelcentrum": blk.kleur = Color("#f5d0fe")
 			if bx >= 7 and bx <= 9 and by >= 8 and by <= 10:
 				blk.circuit = true
 			blokken.append(blk)
@@ -245,7 +248,7 @@ func _bijzonder_gebouw(bx: int, by: int) -> String:
 		Vector2i(2, 0): return "depot"
 		Vector2i(3, 2): return "ziekenhuis"
 		Vector2i(1, 1): return "thuis"
-		Vector2i(0, 2): return "winkel"
+		Vector2i(5, 5): return "winkelcentrum"
 	return ""
 
 
@@ -260,6 +263,28 @@ func tegel(x: int, y: int) -> int:
 
 
 ## Soort tegel op een positie in pixels.
+## Hoe hoog is het gebouw op plek p (in pixels, 0 = geen gebouw)? Zelfde getallen als het 3D-model.
+func gebouw_hoogte(p: Vector2) -> float:
+	if tegel_op(p) != GEBOUW:
+		return 0.0
+	for e in extra:
+		if e.rect.has_point(p):
+			return e.h
+	var tx := int(p.x / T)
+	var ty := int(p.y / T)
+	var bx := (tx - 3) / 8
+	var by := (ty - 3) / 8
+	if tx < 3 or ty < 3 or bx >= NB or by >= NB:
+		return 60.0
+	var b: Dictionary = blokken[by * NB + bx]
+	var info: Array = GEBOUW_INFO.get(b.soort, [])
+	var willekeurig := fmod(b.ac[0][0] * 97 + b.ac[1][1] * 31, 1.0)
+	var h: float = info[2] if info else 40 + willekeurig * 150
+	if b.gesplitst and p.x > (b.x0 + 2) * T:
+		h = 30 + b.ac[2][0] * 120
+	return h
+
+
 func tegel_op(p: Vector2) -> int:
 	return tegel(floori(p.x / T), floori(p.y / T))
 

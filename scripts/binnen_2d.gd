@@ -265,7 +265,7 @@ func _teken_speler_en_teksten() -> void:
 		label(hint, spel.kpos.x, spel.kpos.y - 38, "#ffffff", 17)
 	# naam van de verdieping
 	var voor := {"home": "Thuis · ", "shop": "Winkel · ", "villa": "Villa Bram · ", "rhome": "Huis van Ronnie · ",
-		"bank": "Turbo Bank · ", "burgle": "Inbraak · ", "fastfood": ""}
+		"bank": "Turbo Bank · ", "burgle": "Inbraak · ", "fastfood": "", "winkelcentrum": ""}
 	var titel: String = voor.get(spel.kamer, "") + spel.vd_naam()
 	var tw := ThemeDB.fallback_font.get_string_size(titel, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 28
 	R(RW / 2 - tw / 2, -44, tw, 32, "#000c")
@@ -300,7 +300,7 @@ func _teken_ui_3d() -> void:
 				label(m.naam, p.x, p.y, "#ffffff", 13)
 	# Naam van de verdieping, bovenin
 	var voor := {"home": "Thuis · ", "shop": "Winkel · ", "villa": "Villa Bram · ", "rhome": "Huis van Ronnie · ",
-		"bank": "Turbo Bank · ", "burgle": "Inbraak · ", "fastfood": ""}
+		"bank": "Turbo Bank · ", "burgle": "Inbraak · ", "fastfood": "", "winkelcentrum": ""}
 	var titel: String = voor.get(spel.kamer, "") + spel.vd_naam()
 	var tw := ThemeDB.fallback_font.get_string_size(titel, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 28
 	R(scherm.x / 2 - tw / 2, 60, tw, 32, "#000c")
@@ -625,6 +625,39 @@ func _vloer_rcshop_0() -> void:
 	label("Je hebt nog geen RC-vliegtuig" if spel.rc_keuze < 0 else "Jouw vliegtuig: " + Spel.RCM[spel.rc_keuze].n, RW / 2, RH - 160, "#fff", 14)
 
 
+func _vloer_winkelcentrum_0() -> void:
+	var RW := Spel.RW
+	var t := Time.get_ticks_msec() / 1000.0
+	# Winkelpuien bovenaan: luifel, naam, ramen en een deur
+	R(14, 14, RW - 28, 50, "#e5e7eb")
+	var winkels := [[120, "WINKEL", "#d9a441"], [320, "RC RUUD", "#1e3a5f"], [520, "TURBO BURGER", "#e8412c"]]
+	for w in winkels:
+		var x: float = w[0]
+		R(x - 90, 14, 180, 14, w[2])
+		label(w[1], x, 22, "#ffffff", 11)
+		R(x - 80, 32, 50, 26, "#bfe3fa")
+		R(x + 30, 32, 50, 26, "#bfe3fa")
+		R(x - 20, 30, 40, 34, "#3a3f47")
+		for k in 6:  # gestreepte luifel
+			R(x - 90 + k * 30, 58, 15, 6, w[2])
+	# Fontein met spuitend water
+	box(RW / 2 - 50, 190, 100, 80, "#cbd5e1")
+	R(RW / 2 - 40, 200, 80, 60, "#4ab3e8")
+	for k in 6:
+		var a := t * 2.0 + k
+		C(RW / 2 + cos(a) * 18, 230 + sin(a) * 12, 4, "#e0f2fe")
+	C(RW / 2, 230, 7, "#ffffff")
+	# Bankjes en planten
+	for x in [110.0, RW - 200]:
+		box(x, 250, 90, 26, "#8a5a3a")
+		for k in 3:
+			R(x + 6 + k * 28, 254, 22, 18, "#a0703f")
+	for x in [30.0, RW - 70]:
+		box(x, 120, 40, 40, "#c2410c")
+		C(x + 20, 140, 16, "#27ae60")
+		C(x + 14, 134, 8, "#4fae55")
+
+
 func _vloer_fastfood_0() -> void:
 	var RW := Spel.RW
 	var RH := Spel.RH
@@ -638,17 +671,17 @@ func _vloer_fastfood_0() -> void:
 		R(x - 20, 60, 40, 26, "#f3d9a4")
 		C(x, 72, 9, ["#8a5a3a", "#ffd23f", "#ff7ab0", "#7dff8a"][k])
 	# IJsmachine
-	box(RW - 90, 170, 60, 70, "#e5e7eb")
-	C(RW - 60, 195, 12, "#ffb3d9")
-	C(RW - 60, 190, 7, "#fff")
-	label("IJs", RW - 60, 252)
+	box(RW - 74, 130, 50, 60, "#e5e7eb")
+	C(RW - 49, 152, 11, "#ffb3d9")
+	C(RW - 49, 147, 6, "#fff")
+	label("IJs", RW - 49, 202)
 	# Ballenbak
 	box(40, RH - 150, 200, 60, "#2f80ed")
 	for k in 40:
 		C(52 + fmod(k * 41.3, 176.0), RH - 140 + fmod(k * k * 13.7, 40.0), 6, ["#e8412c", "#ffd23f", "#27ae60", "#ff7ab0", "#fff"][k % 5])
 	label("Ballenbak", 140, RH - 80)
 	# Tafels met stoeltjes
-	for p in [[300, 220], [420, 220], [300, 320], [420, 320]]:
+	for p in [[380, 220], [480, 220], [380, 310], [480, 310]]:
 		for kant in [-1, 1]:
 			C(p[0] + 35 + kant * 22, p[1] + 22 + kant * 34, 10, "#ffd23f")
 		box(p[0], p[1], 70, 44, "#f5f5f4")

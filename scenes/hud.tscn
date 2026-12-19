@@ -278,7 +278,7 @@ theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 14
 text = "Pijltjes/WASD: rijden/lopen · Spatie: turbo · E: uit-/instappen · F/Q: gadget
 R: beroven · B: omkleden · C: personage · T: radio · H: toeter · K: kaart
-G: RC-vliegtuig · P: telefoon · M: muziek · V: 2D/3D · Esc: menu"
+G: RC-vliegtuig · Z/X: hoger/lager vliegen · P: telefoon · M: muziek · V: 2D/3D · Esc: menu"
 
 [node name="Gadget" type="Label" parent="."]
 unique_name_in_owner = true
