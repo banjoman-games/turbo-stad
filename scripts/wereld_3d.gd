@@ -115,6 +115,110 @@ void fragment() {
 }
 """
 
+## De lucht: kleurverloop, zon, zonsondergang en 's nachts sterren en de maan.
+## Godot tekent dit op een bol om de camera heen; EYEDIR is de kijkrichting.
+const LUCHT_SHADER := """
+shader_type sky;
+
+uniform vec3 top_kleur : source_color = vec3(0.18, 0.44, 0.75);
+uniform vec3 horizon_kleur : source_color = vec3(0.62, 0.8, 0.93);
+uniform vec3 gloed_kleur : source_color = vec3(1.0, 0.55, 0.3);
+uniform vec3 zon_kleur : source_color = vec3(1.0, 0.95, 0.85);
+uniform vec3 zon_dir = vec3(0.0, 1.0, 0.0);   // richting naar de zon
+uniform vec3 maan_dir = vec3(0.0, -1.0, 0.0);
+uniform float gloed = 0.0;  // 0..1: hoe sterk de zonsondergang kleurt
+uniform float nacht = 0.0;
+
+float toeval(vec3 p) {
+	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+}
+
+void sky() {
+	vec3 d = EYEDIR;
+	float y = d.y;
+	vec3 c = mix(horizon_kleur, top_kleur, sqrt(clamp(y, 0.0, 1.0)));
+	if (y < 0.0) {
+		c = mix(horizon_kleur, horizon_kleur * 0.6, clamp(-y * 3.0, 0.0, 1.0));
+	}
+	// Zonsondergang: oranje gloed laag aan de hemel, het felst aan de kant van de zon
+	float naar_zon = max(dot(d, zon_dir), 0.0);
+	float laag = 1.0 - clamp(abs(y) * 2.2, 0.0, 1.0);
+	c = mix(c, gloed_kleur, gloed * clamp(pow(naar_zon, 4.0) + 0.3 * laag, 0.0, 1.0) * laag);
+	// De zon zelf, met een stralenkrans
+	float z = dot(d, zon_dir);
+	c += zon_kleur * (smoothstep(0.9990, 0.9995, z) * mix(6.0, 2.0, gloed) + pow(naar_zon, 300.0) * 0.8 + pow(naar_zon, 20.0) * gloed * 0.5) * (1.0 - nacht * 0.9);
+	if (!AT_CUBEMAP_PASS) {
+		// Sterren: de hemel in vakjes verdelen en in een paar vakjes een sterretje zetten
+		vec3 p = d * 140.0;
+		vec3 cel = floor(p);
+		float t = toeval(cel);
+		float ster = step(0.99, t) * smoothstep(0.5, 0.1, length(fract(p) - 0.5));
+		ster *= 0.6 + 0.4 * sin(TIME * (1.0 + t * 3.0) + t * 50.0);  // twinkelen
+		c += vec3(0.9, 0.92, 1.0) * ster * smoothstep(0.5, 1.0, nacht) * (1.0 - gloed * 0.8) * smoothstep(0.02, 0.2, y) * 2.5;
+		// De maan
+		float m = dot(d, maan_dir);
+		float vlek = toeval(floor(d * 900.0)) * 0.15;
+		c += vec3(0.85, 0.88, 1.0) * (smoothstep(0.99955, 0.9998, m) * (1.3 - vlek)
+			+ pow(max(m, 0.0), 120.0) * 0.12) * nacht;
+	}
+	COLOR = c;
+}
+"""
+
+## Water: golfjes in de normaal (het vlak zelf blijft plat, dat is goedkoop),
+## glinsteringen van de zon en schuim langs het strand.
+const WATER_SHADER := """
+shader_type spatial;
+
+uniform vec3 diep : source_color = vec3(0.05, 0.25, 0.5);
+uniform vec3 ondiep : source_color = vec3(0.1, 0.42, 0.62);
+uniform vec3 lucht : source_color = vec3(0.62, 0.8, 0.93);
+uniform vec2 midden = vec2(0.0);   // midden van de stad (meters)
+uniform float kust = 1e9;          // halve breedte van het strand (meters); 1e9 = geen schuim
+uniform float nacht = 0.0;
+
+varying vec3 wpos;
+
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+// Een golf: geeft de helling (afgeleide) terug, daar maken we de normaal van
+vec2 golf(vec2 p, vec2 dir, float freq, float hoog, float snel) {
+	return dir * cos(dot(p, dir) * freq + TIME * snel) * freq * hoog;
+}
+
+void fragment() {
+	vec2 p = wpos.xz;
+	float afstand = length(wpos - CAMERA_POSITION_WORLD);
+	// Ver weg de golfjes uitdoven, anders gaan ze flikkeren
+	float fijn = exp(-afstand / 60.0);
+	vec2 g = golf(p, normalize(vec2(1.0, 0.3)), 0.35, 0.10, 1.1);
+	g += golf(p, normalize(vec2(-0.4, 1.0)), 0.55, 0.06, 1.6);
+	g += golf(p, normalize(vec2(0.7, -0.8)), 1.3, 0.025 * fijn, 2.3) ;
+	g += golf(p, normalize(vec2(-1.0, -0.2)), 2.1, 0.015 * fijn, 3.1);
+	g += golf(p, normalize(vec2(0.2, 1.0)), 3.7, 0.008 * fijn, 4.0);
+	vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+
+	// Fresnel: schuin kijken = meer lucht weerspiegeld
+	float fres = pow(1.0 - clamp(dot(n, normalize(CAMERA_POSITION_WORLD - wpos)), 0.0, 1.0), 4.0);
+	vec3 kleur = mix(diep, ondiep, 0.5 + 0.5 * sin(p.x * 0.05 + p.y * 0.04));
+	kleur = mix(kleur, lucht, fres * 0.45);
+
+	// Schuim langs het strand: een witte rand die heen en weer schuift
+	vec2 q = abs(p - midden);
+	float rand = max(q.x, q.y) - kust;
+	float schuim = smoothstep(1.6, 0.0, rand + 0.3 * sin(TIME * 1.3 + (q.x + q.y) * 0.4));
+	schuim *= 0.6 + 0.4 * sin(p.x * 3.0 + p.y * 2.0 + TIME * 2.0);
+	kleur = mix(kleur, vec3(0.95), clamp(schuim, 0.0, 1.0) * (1.0 - nacht * 0.6));
+
+	ALBEDO = kleur * (1.0 - nacht * 0.5);
+	ROUGHNESS = 0.12;
+	SPECULAR = 0.35;
+}
+"""
+
 @export var spel: Spel
 
 var camera: Camera3D
@@ -144,7 +248,9 @@ var _pool_3d := {}                   ## sleutel -> Node3D (zie _zet)
 var _beeld := 0                      ## telt de beeldjes, om ongebruikte modellen te verbergen
 var _zon: DirectionalLight3D
 var _env: Environment
-var _lucht: ProceduralSkyMaterial
+var _lucht: ShaderMaterial             ## de lucht (zie LUCHT_SHADER)
+var _water_mat: ShaderMaterial        ## zee en vijvers (zie WATER_SHADER)
+var _lucht_uur := -99.0               ## voor welk uur de lucht het laatst is bijgewerkt
 var _koplamp: OmniLight3D
 var _gevel_mat: ShaderMaterial       ## muren met ramen (zie GEVEL_SHADER)
 var _lamp_mat: StandardMaterial3D    ## de kapjes van de lantaarnpalen
@@ -468,14 +574,14 @@ func _maak_materialen() -> void:
 
 
 func _maak_omgeving() -> void:
-	var lucht := ProceduralSkyMaterial.new()
+	var lucht := ShaderMaterial.new()
+	lucht.shader = Shader.new()
+	lucht.shader.code = LUCHT_SHADER
 	_lucht = lucht
-	lucht.sky_top_color = Color("#2f6fc0")
-	lucht.sky_horizon_color = Color("#9fcdee")
-	lucht.ground_horizon_color = Color("#9fcdee")
-	lucht.ground_bottom_color = Color("#2f7fc4")
 	var sky := Sky.new()
 	sky.sky_material = lucht
+	sky.radiance_size = Sky.RADIANCE_SIZE_32  # klein houden: alleen voor de weerspiegeling in het water
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -559,11 +665,12 @@ func _maak_grond() -> void:
 	zand.albedo_color = Color("#f0d9a0")
 	zand.roughness = 1.0
 	_vlak(Vector2(grootte + 28 * S, grootte + 28 * S), Vector3(grootte / 2, -0.03, grootte / 2), zand)
-	var zee := StandardMaterial3D.new()
-	zee.albedo_color = Color("#2f7fc4")
-	zee.roughness = 0.9
-	zee.metallic_specular = 0.2
-	_vlak(Vector2(3000, 3000), Vector3(grootte / 2, -0.15, grootte / 2), zee)
+	_water_mat = ShaderMaterial.new()
+	_water_mat.shader = Shader.new()
+	_water_mat.shader.code = WATER_SHADER
+	_water_mat.set_shader_parameter("midden", Vector2(grootte / 2, grootte / 2))
+	_water_mat.set_shader_parameter("kust", (grootte + 28 * S) / 2)
+	_vlak(Vector2(3000, 3000), Vector3(grootte / 2, -0.15, grootte / 2), _water_mat)
 
 
 func _vlak(maat: Vector2, plek: Vector3, mat: Material) -> void:
@@ -585,6 +692,8 @@ func _maak_stad() -> void:
 	var kroon := _cilinder_arrays(1, 0, 1, 8)    # kegel van 1 x 1 pixel, schalen we op
 	var stam := _cilinder_arrays(3, 4, 14, 6)
 	var vijver := _cilinder_arrays(30, 30, 1, 16)
+	var vijvers := SurfaceTool.new()  # apart model, met de water-shader
+	vijvers.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var s := 4.0 * T
 
 	for b in spel.stad.blokken:
@@ -595,7 +704,7 @@ func _maak_stad() -> void:
 		if b.circuit or b.soort == "vliegveld2":
 			continue
 		if b.park:
-			_voeg_toe(st, vijver, Color("#4ab3e8"), Transform3D(Basis(), Vector3(x0 + s * 0.72, 0.5, z0 + s * 0.28) * S))
+			_voeg_toe(vijvers, vijver, Color("#4ab3e8"), Transform3D(Basis(), Vector3(x0 + s * 0.72, 0.5, z0 + s * 0.28) * S))
 			for boom in b.bomen:
 				var bx: float = x0 + 20 + boom[0] * (s - 40)
 				var bz: float = z0 + 20 + boom[1] * (s - 40)
@@ -642,6 +751,10 @@ func _maak_stad() -> void:
 	gevel_model.mesh = gevels.commit()
 	gevel_model.material_override = _gevel_mat
 	add_child(gevel_model)
+	var vijver_model := MeshInstance3D.new()
+	vijver_model.mesh = vijvers.commit()
+	vijver_model.material_override = _water_mat
+	add_child(vijver_model)
 
 
 func _maak_voertuigen() -> void:
@@ -1143,16 +1256,15 @@ func _poppetje_mesh_kort(o: Dictionary) -> Mesh:
 	return _auto_meshes[sleutel]
 
 
-## Dag en nacht: de zon wordt zwakker, de lucht donkerblauw en je koplamp gaat aan.
+## Dag en nacht: de zon draait mee met de klok (op om 7 uur, onder om 18 uur),
+## de lucht kleurt bij zonsondergang en 's nachts schijnt de maan.
 func _werk_dag_nacht_bij() -> void:
 	var dk := spel.donker()
-	_zon.light_energy = 0.8 - 0.7 * dk
+	var uur := fmod(spel.spel_min, 1440) / 60.0
+	if absf(uur - _lucht_uur) > 0.02:  # de lucht hoeft niet elk beeldje opnieuw
+		_lucht_uur = uur
+		_werk_lucht_bij(uur, dk)
 	_env.ambient_light_energy = 0.5 - 0.35 * dk
-	var lucht := Color("#87c7f0").lerp(Color("#0b1030"), dk)
-	_lucht.sky_top_color = Color("#2f6fc0").lerp(Color("#05081a"), dk)
-	_lucht.sky_horizon_color = lucht
-	_lucht.ground_horizon_color = lucht
-	_env.fog_light_color = lucht
 	# Te voet een lampje om je heen, in een auto een echte koplampbundel
 	var in_auto := not spel.te_voet and not Spel.is_lucht(spel.soort) and spel.gevangenis == null
 	_koplamp.light_energy = 0.0 if in_auto else dk * 1.6
@@ -1165,6 +1277,53 @@ func _werk_dag_nacht_bij() -> void:
 	_poel_mat.set_shader_parameter("nacht", dk)
 	_lamp_mat.emission_energy_multiplier = 4.0 * dk
 	_poelen.visible = dk > 0  # overdag hoeft de videokaart ze niet te tekenen
+
+
+## Zet zon/maan, luchtkleuren en mist voor dit uur.
+func _werk_lucht_bij(uur: float, dk: float) -> void:
+	# Zonnebaan: t = 0 bij zonsopkomst (7 uur), 1 bij zonsondergang (18 uur)
+	var t := (uur - 7.0) / 11.0
+	var zon_hoogte := sin(t * PI) * deg_to_rad(62)     # negatief = onder de horizon
+	var zon_draai := lerpf(deg_to_rad(100), deg_to_rad(-100), t)
+	var zon_dir := Basis.from_euler(Vector3(-zon_hoogte, zon_draai, 0)) * Vector3(0, 0, 1)
+	# De maan staat er ongeveer tegenover
+	var tm := fposmod(uur - 18.5, 24.0) / 12.5
+	var maan_hoogte := sin(clampf(tm, 0, 1) * PI) * deg_to_rad(50)
+	var maan_draai := lerpf(deg_to_rad(80), deg_to_rad(-80), tm)
+	var maan_dir := Basis.from_euler(Vector3(-maan_hoogte, maan_draai, 0)) * Vector3(0, 0, 1)
+	# Zonsondergang: hoe dichter de zon bij de horizon, hoe meer oranje
+	var gloed := 0.0
+	if t > -0.2 and t < 1.2:
+		gloed = smoothstep(0.0, 1.0, clampf(1.0 - absf(rad_to_deg(zon_hoogte) - 2.0) / 22.0, 0, 1))
+	var oranje := Color("#ff8a4c")
+
+	var dag := zon_hoogte > deg_to_rad(-2)
+	if dag:
+		# Overdag schijnt het licht vanuit de zon; laag bij de horizon niet te plat (lange schaduwen)
+		_zon.rotation = Vector3(-maxf(zon_hoogte, deg_to_rad(14)), zon_draai, 0)
+		_zon.light_color = Color("#fff4e0").lerp(Color("#ffa060"), gloed)
+		_zon.light_energy = 0.8 - 0.7 * dk
+		_zon.shadow_enabled = true
+	else:
+		# 's Nachts geeft de maan een zwak blauw licht, zonder schaduw (scheelt rekenwerk)
+		_zon.rotation = Vector3(-maxf(maan_hoogte, deg_to_rad(25)), maan_draai, 0)
+		_zon.light_color = Color("#9fb4ff")
+		_zon.light_energy = 0.12
+		_zon.shadow_enabled = false
+
+	var horizon := Color("#9fcdee").lerp(Color("#0b1030"), dk).lerp(oranje, gloed * 0.75)
+	var top := Color("#2f6fc0").lerp(Color("#05081a"), dk).lerp(Color("#4a3a7a"), gloed * 0.4)
+	_lucht.set_shader_parameter("top_kleur", top)
+	_lucht.set_shader_parameter("horizon_kleur", horizon)
+	_lucht.set_shader_parameter("gloed_kleur", Color("#ff6a3a"))
+	_lucht.set_shader_parameter("gloed", gloed)
+	_lucht.set_shader_parameter("zon_kleur", Color("#fff2d0").lerp(Color("#ff7a30"), gloed))
+	_lucht.set_shader_parameter("zon_dir", zon_dir)
+	_lucht.set_shader_parameter("maan_dir", maan_dir)
+	_lucht.set_shader_parameter("nacht", dk)
+	_env.fog_light_color = horizon
+	_water_mat.set_shader_parameter("lucht", horizon.lerp(top, 0.3))
+	_water_mat.set_shader_parameter("nacht", dk)
 
 
 ## Schijven bij de belangrijke deuren, zodat je ze in 3D ook ziet.

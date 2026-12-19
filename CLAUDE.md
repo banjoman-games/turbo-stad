@@ -32,7 +32,7 @@
 - `scripts/teken.gd` (`Teken`): statische tekenhulpjes (poppetje met outfit, vliegtuig, heli, boot, parachute, ster, randpijl).
 - `scripts/binnen_2d.gd`: CanvasLayer die binnenruimtes tekent (één functie per verdieping, `_vloer_<kamer>_<vd>`), in 2D én 3D.
 - `scripts/nacht_2d.gd`: nacht in 2D via een kleine lichtkaart (SubViewport) + shader op een ColorRect; uit in 3D.
-- `scripts/wereld_3d.gd`: 3D-weergave (14 px = 1 meter). Gebouwen en auto's zijn samengevoegde meshes met vertex colors; munten en voetgangers zijn MultiMeshes. Losse dingen (treinen, vliegtuigen, boot, wrakken, racers...) via `_zet(sleutel, mesh, pos, hoek, hoogte)`: een pool die ongebruikte modellen verbergt. Dag/nacht via `_werk_dag_nacht_bij()`.
+- `scripts/wereld_3d.gd`: 3D-weergave (14 px = 1 meter). Gebouwen en auto's zijn samengevoegde meshes met vertex colors; munten en voetgangers zijn MultiMeshes. Losse dingen (treinen, vliegtuigen, boot, wrakken, racers...) via `_zet(sleutel, mesh, pos, hoek, hoogte)`: een pool die ongebruikte modellen verbergt. Dag/nacht via `_werk_dag_nacht_bij()`; zon/maan en luchtkleuren in `_werk_lucht_bij()` (eigen sky-shader `LUCHT_SHADER` met sterren en maan, alleen bijgewerkt als het uur verandert). Zee en vijvers gebruiken `WATER_SHADER` (golfjes alleen in de normaal, schuim langs de kust).
 - `scripts/paneel.gd`: alle vensters (kluis, kast, garage, gym, rc, station, missie, race, personages, kaart, telefoon), in code opgebouwd; main pauzeert de boom zolang er een open is.
 - `scripts/muziek.gd`: muziek en radio worden in code gesynthetiseerd (AudioStreamWAV), plus toeters.
 - `scripts/hud.gd` + `hud_overlay.gd`: HUD; de overlay tekent de vermoeidheidsrand, knipperen en in 3D de pijl naar het doel.
