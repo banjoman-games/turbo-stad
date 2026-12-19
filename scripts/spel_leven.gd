@@ -61,16 +61,22 @@ var toeter_t := 0
 ## niet ineens begint te gieten.
 const WEER_SOORTEN := {
 	#            kans, bewolking, regen, mist
-	"helder":   [0.45, 0.0, 0.0, 0.0],
-	"bewolkt":  [0.25, 0.75, 0.0, 0.0],
-	"regen":    [0.2, 1.0, 1.0, 0.25],
-	"mist":     [0.1, 0.5, 0.0, 1.0],
+	"helder":   [0.42, 0.0, 0.0, 0.0],
+	"bewolkt":  [0.24, 0.75, 0.0, 0.0],
+	"regen":    [0.18, 1.0, 1.0, 0.25],
+	"onweer":   [0.07, 1.0, 1.0, 0.15],
+	"mist":     [0.09, 0.5, 0.0, 1.0],
 }
 var weer := "helder"
 var weer_t := 0.0             ## speluren tot het weer weer wisselt
 var bewolking := 0.0
 var regen := 0.0
 var mist := 0.0
+var bliksem := 0.0            ## flits van de bliksem (1 = net ingeslagen, zakt snel naar 0)
+var bliksem_nr := 0           ## telt de inslagen (zo zien de weergaven dat er een nieuwe is)
+var _bliksem_t := 0           ## tikken tot de volgende inslag
+var _flikker := false         ## moet de flits nog één keer opflikkeren?
+var _donder := []             ## [tikken tot de donder, hoe hard] per inslag
 
 
 func _init() -> void:
@@ -91,8 +97,45 @@ func _weer_tik() -> void:
 	bewolking = move_toward(bewolking, doel[1], stap)
 	regen = move_toward(regen, doel[2], stap)
 	mist = move_toward(mist, doel[3], stap)
+	_onweer_tik()
 	# De weg wordt snel nat en droogt langzaam op
 	nat = move_toward(nat, 1.0 if regen > 0.3 else 0.0, stap if regen > 0.3 else stap / 4.0)
+
+
+## Bliksem en donder. Licht gaat sneller dan geluid: hoe verder weg de inslag,
+## hoe later je de donder hoort (en hoe zachter).
+func _onweer_tik() -> void:
+	# De flits flikkert even (twee keer fel) en dooft dan uit
+	if bliksem > 0:
+		bliksem = maxf(0, bliksem - 0.06)
+		if _flikker and bliksem < 0.6:
+			_flikker = false
+			bliksem = 0.95
+	for d in _donder:
+		d[0] -= 1
+		if d[0] == 0:
+			geluid.emit("donder%.2f" % d[1])
+	_donder = _donder.filter(func(d): return d[0] > 0)
+	if weer != "onweer" or regen < 0.6:
+		return
+	_bliksem_t -= 1
+	if _bliksem_t <= 0:
+		_bliksem_t = randi_range(360, 900)  # 6 tot 15 seconden
+		bliksem = 1.0
+		_flikker = true
+		bliksem_nr += 1
+		var afstand := randf()  # 0 = vlakbij, 1 = ver weg
+		_donder.append([int(30 + afstand * 150), 1.0 - afstand * 0.6])
+
+
+## Een icoontje voor de HUD.
+func weer_icoon() -> String:
+	match weer:
+		"bewolkt": return "☁️"
+		"regen": return "🌧️"
+		"onweer": return "⛈️"
+		"mist": return "🌫️"
+	return "🌙" if donker() > 0.5 else "☀️"
 
 
 func _kies_weer() -> String:
@@ -108,6 +151,9 @@ func _kies_weer() -> String:
 func zet_weer(soort: String) -> void:
 	if soort == "regen" and weer != "regen":
 		melding.emit("Het begint te regenen! De weg wordt glad.")
+	elif soort == "onweer" and weer != "onweer":
+		melding.emit("Onweer! Blijf maar in je auto.")
+		_bliksem_t = 240
 	elif soort == "mist" and weer != "mist":
 		melding.emit("Er komt mist opzetten...")
 	weer = soort

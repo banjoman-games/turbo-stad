@@ -52,6 +52,8 @@ func _ready() -> void:
 	spel.geluid.connect(func(naam: String):
 		if naam.begins_with("toeter_"):
 			muziek.toeter(naam.trim_prefix("toeter_"))
+		elif naam.begins_with("donder"):  # "donder0.73": het getal is hoe hard
+			geluiden.speel("donder", float(naam.trim_prefix("donder")))
 		else:
 			geluiden.speel(naam))
 	paneel.gesloten.connect(func(): get_tree().paused = false)

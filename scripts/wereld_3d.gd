@@ -360,6 +360,20 @@ void fragment() {
 }
 """
 
+## Bliksemschicht: fel blauwwit, door de mist heen zichtbaar, en feller dan 1.0 zodat de gloed hem oppikt.
+const SCHICHT_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
+
+uniform float flits = 0.0;
+
+void fragment() {
+	float midden = 1.0 - abs(UV.x * 2.0 - 1.0);
+	ALBEDO = vec3(0.8, 0.85, 1.0) * (1.0 + 3.0 * midden) * flits;
+	ALPHA = smoothstep(0.0, 0.5, midden) * min(flits * 2.0, 1.0);
+}
+"""
+
 @export var spel: Spel
 
 var camera: Camera3D
@@ -396,6 +410,10 @@ var _lucht_weer := -1.0               ## en voor welk weer
 var _grond_mat: ShaderMaterial        ## zie GROND_SHADER
 var _regen_mat: ShaderMaterial        ## zie REGEN_SHADER
 var _regen: MeshInstance3D
+var _schicht: MeshInstance3D          ## de bliksemschicht (wordt bij elke inslag opnieuw gemaakt)
+var _schicht_mat: ShaderMaterial
+var _schicht_nr := 0
+var _mist_kleur := Color.WHITE         ## fog-kleur zonder bliksem
 var _koplamp: OmniLight3D
 var _gevel_mat: ShaderMaterial       ## muren met ramen (zie GEVEL_SHADER)
 var _lamp_mat: StandardMaterial3D    ## de kapjes van de lantaarnpalen
@@ -1491,7 +1509,7 @@ func _werk_dag_nacht_bij() -> void:
 	_regen_mat.set_shader_parameter("regen", regen)
 	_regen_mat.set_shader_parameter("licht", 1.0 - 0.6 * dk)
 	_grond_mat.set_shader_parameter("nat", spel.nat)
-	_env.ambient_light_energy = 0.5 - 0.35 * dk
+	_werk_bliksem_bij(dk)
 	# Te voet een lampje om je heen, in een auto een echte koplampbundel
 	var in_auto := not spel.te_voet and not Spel.is_lucht(spel.soort) and spel.gevangenis == null
 	_koplamp.light_energy = 0.0 if in_auto else dk * 1.6
@@ -1504,6 +1522,61 @@ func _werk_dag_nacht_bij() -> void:
 	_poel_mat.set_shader_parameter("nacht", dk)
 	_lamp_mat.emission_energy_multiplier = 4.0 * dk
 	_poelen.visible = dk > 0  # overdag hoeft de videokaart ze niet te tekenen
+
+
+## Bliksem: alles licht even op (lucht, mist en omgevingslicht) en er verschijnt een schicht.
+func _werk_bliksem_bij(dk: float) -> void:
+	var b: float = spel.bliksem if spel.kamer == "" else 0.0
+	_env.ambient_light_energy = 0.5 - 0.35 * dk + b * 1.3
+	_env.background_energy_multiplier = 1.0 + b * (1.5 + 3.0 * dk)  # de lucht opeens fel (goedkoper dan de shader aanpassen)
+	_env.fog_light_color = _mist_kleur.lerp(Color(0.85, 0.88, 1.0), b * 0.6)
+	if spel.bliksem_nr != _schicht_nr:
+		_schicht_nr = spel.bliksem_nr
+		_maak_schicht()
+	if _schicht != null:
+		_schicht.visible = b > 0.25
+		_schicht_mat.set_shader_parameter("flits", b)
+
+
+## Een nieuwe zigzaggende bliksemschicht, ergens in de verte rond de camera.
+func _maak_schicht() -> void:
+	if _schicht == null:
+		_schicht_mat = ShaderMaterial.new()
+		_schicht_mat.shader = Shader.new()
+		_schicht_mat.shader.code = SCHICHT_SHADER
+		_schicht = MeshInstance3D.new()
+		_schicht.material_override = _schicht_mat
+		_schicht.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_schicht)
+	var cam := camera.global_position
+	# Ergens vóór de camera (anders zie je hem bijna nooit), tussen 100 en 190 meter ver.
+	# Niet te hoog: de camera kijkt schuin omlaag en ziet maar een strookje lucht
+	var voor := -camera.global_basis.z
+	var kant := Vector2.from_angle(atan2(voor.z, voor.x) + randf_range(-0.5, 0.5)) * randf_range(100, 190)
+	var boven := Vector3(cam.x + kant.x, 60, cam.z + kant.y)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_schicht_tak(st, boven, Vector3(0, -1, 0), 12, 3.0, cam, true)
+	_schicht.mesh = st.commit()
+
+
+## Een tak van de schicht: stukjes met een willekeurige knik. Soms splitst er een zijtak af.
+func _schicht_tak(st: SurfaceTool, p: Vector3, richting: Vector3, stukken: int, dik: float, cam: Vector3, hoofd: bool) -> void:
+	for i in stukken:
+		var q := p + (richting + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6))).normalized() * randf_range(4, 7)
+		if q.y < 0:
+			q.y = 0
+		# Een plat strookje van p naar q dat naar de camera kijkt
+		var opzij := (q - p).cross(cam - p).normalized() * dik * 0.5
+		for hoek in [[p - opzij, 0.0], [p + opzij, 1.0], [q + opzij, 1.0], [p - opzij, 0.0], [q + opzij, 1.0], [q - opzij, 0.0]]:
+			st.set_uv(Vector2(hoek[1], 0))
+			st.add_vertex(hoek[0])
+		p = q
+		if p.y <= 0:
+			return
+		if hoofd and randf() < 0.2:
+			var zij := Vector3(randf_range(-1, 1), -0.6, randf_range(-1, 1)).normalized()
+			_schicht_tak(st, p, zij, randi_range(3, 6), dik * 0.5, cam, false)
 
 
 ## Zet zon/maan, luchtkleuren en mist voor dit uur.
@@ -1559,6 +1632,7 @@ func _werk_lucht_bij(uur: float, dk: float) -> void:
 	_env.fog_density = 0.004 + 0.06 * spel.mist + 0.01 * spel.regen
 	_env.fog_sky_affect = 0.3 + 0.7 * spel.mist
 	_env.fog_light_color = horizon
+	_mist_kleur = horizon
 	_grond_mat.set_shader_parameter("lucht", horizon)
 	_water_mat.set_shader_parameter("lucht", horizon.lerp(top, 0.3))
 	_water_mat.set_shader_parameter("nacht", dk)

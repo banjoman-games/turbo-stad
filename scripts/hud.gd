@@ -81,7 +81,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	geld.text = "€ %d" % spel.geld
-	klok.text = ("Nacht " if spel.donker() > 0.5 else "Dag ") + spel.klok_tekst()
+	klok.text = ("Nacht " if spel.donker() > 0.5 else "Dag ") + spel.klok_tekst() + "  " + spel.weer_icoon()
 	spullen.text = ("Kluis: €%d  " % spel.kluis if spel.kluis > 0 else "") + "Tas: %d  Koelkast: %d" % [spel.tas, spel.koelkast]
 	tijd.text = "Tijd: %ds" % ceili(spel.tijd_over / 60.0) if spel.fase == 1 else "Tijd: --"
 	bezorgd.text = "Bezorgd: %d" % spel.bezorgd

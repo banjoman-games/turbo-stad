@@ -202,6 +202,7 @@ func _reken_alles() -> void:
 	r.regen = [_maak_regen(), true]
 	r.bots = [_maak_bots(), false]
 	r.krak = [_maak_krak(), false]
+	r.donder = [_maak_donder(), false]
 	r.boem = [_maak_boem(), false]
 	r.woesj = [_maak_woesj(), false]
 	r.munt = [_maak_noten([987.77, 1318.5], 0.07, 0.18), false]
@@ -311,6 +312,21 @@ static func _maak_krak() -> PackedFloat32Array:
 		var t := float(i) / RATE
 		var metaal := sin(TAU * 523.0 * t) + sin(TAU * 1187.0 * t) * 0.7 + sin(TAU * 1790.0 * t) * 0.5
 		b[i] = metaal * exp(-t * 9.0) * 0.3 + randf_range(-1, 1) * exp(-t * 30.0) * 0.5
+	return b
+
+
+## Donder: een harde krak, daarna een lang rommelend gebulder dat aan- en afzwelt.
+static func _maak_donder() -> PackedFloat32Array:
+	var b := _leeg(4.0)
+	var laag := 0.0
+	var heel_laag := 0.0
+	for i in b.size():
+		var t := float(i) / RATE
+		laag = laag * 0.97 + randf_range(-1, 1) * 0.03            # dof gerommel
+		heel_laag = heel_laag * 0.995 + randf_range(-1, 1) * 0.005
+		var golf := 0.6 + 0.4 * sin(t * 5.0 + sin(t * 1.7) * 2.0)    # aanzwellen en afnemen
+		var krak := randf_range(-1, 1) * exp(-t * 14.0) * 0.6
+		b[i] = (laag * 9.0 * golf + heel_laag * 40.0) * exp(-t * 0.8) * minf(t / 0.05, 1.0) + krak
 	return b
 
 
