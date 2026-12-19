@@ -17,6 +17,68 @@ const PX := 16  ## pixels per tegel in de grondtextuur
 ## Hoogte van de carrosserie per autotype (in pixels)
 const AUTO_HOOGTE := {"sedan": 9, "sport": 7, "taxi": 9, "van": 15, "truck": 13, "bus": 22}
 
+## Shader voor de muren van gebouwen: tekent de ramen er zelf op, dus geen extra blokjes.
+## UV telt in "ramen": (2.5, 1.0) is het midden van het 3e raam op de 2e verdieping.
+## UV2.x is een willekeurig getal per gebouw, UV2.y = 1 voor muren en 0 voor het dak.
+const GEVEL_SHADER := """
+shader_type spatial;
+
+uniform float nacht = 0.0;  // 0 = dag, 1 = nacht
+
+// Vertex colors staan in sRGB; de belichting rekent "lineair".
+vec3 naar_lineair(vec3 c) {
+	return mix(pow((c + vec3(0.055)) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
+}
+
+float toeval(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+void fragment() {
+	vec3 muur = naar_lineair(COLOR.rgb);
+	ALBEDO = muur;
+	ROUGHNESS = 0.85;
+	if (UV2.y > 0.5) {
+		vec2 cel = floor(UV);
+		vec2 f = fract(UV);
+		// Zachte randjes (fwidth = hoeveel UV er in één pixel past), anders flikkeren ze
+		vec2 w = fwidth(UV);
+		vec2 lo = vec2(0.2, 0.25);
+		vec2 hi = vec2(0.8, 0.8);
+		vec2 r = smoothstep(lo - w, lo + w, f) * (1.0 - smoothstep(hi - w, hi + w, f));
+		float raam = r.x * r.y;
+		// Ver weg: ramen vervagen, anders krijg je een rommelig moirépatroon
+		raam *= 1.0 - smoothstep(0.25, 0.5, max(w.x, w.y));
+		float t = toeval(cel + UV2.x * 91.0);
+		// Overdag: donker glas, bovenin wat lichter (alsof de lucht erin spiegelt)
+		vec3 glas = mix(vec3(0.05, 0.07, 0.11), vec3(0.32, 0.42, 0.55), f.y * 0.7);
+		// 's Nachts gaan er steeds meer lampen aan (warm geel, soms koel wit van een tv)
+		float aan = step(t, 0.55 * nacht);
+		vec3 lamp = mix(vec3(1.0, 0.72, 0.35), vec3(0.75, 0.85, 1.0), step(0.85, toeval(cel.yx + UV2.x)));
+		ALBEDO = mix(muur, mix(glas, lamp * 0.5, aan), raam);
+		ROUGHNESS = mix(0.85, 0.25, raam);
+		// Ramen die aan zijn gaan ook gloeien (glow pikt alles boven de 1.0 op)
+		EMISSION = lamp * raam * aan * (0.35 + 0.7 * t / max(0.55 * nacht, 0.01));
+	}
+}
+"""
+
+## Lichtvlek op de grond onder een lantaarn: "nep-licht" dat wordt opgeteld bij wat
+## er al staat (blend_add). Veel goedkoper dan echte lampen.
+const POEL_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
+
+uniform float nacht = 0.0;
+
+void fragment() {
+	float d = length(UV * 2.0 - 1.0);
+	float a = pow(max(0.0, 1.0 - d), 2.0);
+	ALBEDO = vec3(1.0, 0.78, 0.45) * 0.8;
+	ALPHA = a * nacht;
+}
+"""
+
 @export var spel: Spel
 
 var camera: Camera3D
@@ -48,6 +110,11 @@ var _zon: DirectionalLight3D
 var _env: Environment
 var _lucht: ProceduralSkyMaterial
 var _koplamp: OmniLight3D
+var _gevel_mat: ShaderMaterial       ## muren met ramen (zie GEVEL_SHADER)
+var _lamp_mat: StandardMaterial3D    ## de kapjes van de lantaarnpalen
+var _poel_mat: ShaderMaterial        ## de lichtvlekken onder de lantaarns
+var _lampen: MeshInstance3D
+var _poelen: MeshInstance3D
 var _poppetje_sleutel := ""
 
 
@@ -59,6 +126,7 @@ func _ready() -> void:
 	var kubus := BoxMesh.new()
 	_doos_arrays = kubus.get_mesh_arrays()
 
+	_maak_materialen()
 	_maak_omgeving()
 	_maak_grond()
 	_maak_stad()
@@ -261,7 +329,87 @@ func _bord(tekst: String, kleur: Color, plek_px: Vector3) -> void:
 	add_child(label)
 
 
+## Een gebouw met ramen: zoals _doos, maar met UV's die tellen in ramen en verdiepingen.
+func _gebouw(st: SurfaceTool, maat: Vector3, kleur: Color, plek: Vector3, zaad: float) -> void:
+	var m := maat * S
+	var ramen_x := maxf(1, roundf(m.x / 2.6))
+	var ramen_z := maxf(1, roundf(m.z / 2.6))
+	var verdiepingen := maxf(1, floorf(m.y / 2.6))
+	var punten: PackedVector3Array = _doos_arrays[Mesh.ARRAY_VERTEX]
+	var normalen: PackedVector3Array = _doos_arrays[Mesh.ARRAY_NORMAL]
+	var xf := Transform3D(Basis.from_scale(m), plek * S)
+	for i: int in _doos_arrays[Mesh.ARRAY_INDEX]:
+		var p := punten[i]
+		var n := normalen[i]
+		var muur := absf(n.y) < 0.5
+		# Op een muur langs x tellen we ramen langs z, en andersom
+		var u := (p.z + 0.5) * ramen_z if absf(n.x) > 0.5 else (p.x + 0.5) * ramen_x
+		st.set_color(kleur)
+		st.set_uv(Vector2(u, (p.y + 0.5) * verdiepingen))
+		st.set_uv2(Vector2(zaad, 1.0 if muur else 0.0))
+		st.set_normal(n)
+		st.add_vertex(xf * p)
+
+
+## Lantaarnpalen op de hoeken van de stoepen (dezelfde plekken als in 2D).
+## De palen gaan in het gewone stadsmodel; de kapjes en lichtvlekken krijgen eigen modellen.
+func _maak_lantaarns(st: SurfaceTool) -> void:
+	var kapjes := SurfaceTool.new()
+	kapjes.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var poelen := SurfaceTool.new()
+	poelen.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var paal := _cilinder_arrays(1.5, 1.2, 60, 6)
+	var grijs := Color("#3a3f47")
+	var r := 75.0  # straal van de lichtvlek in pixels
+	for y in N:
+		var b := y % 8
+		if b != 2 and b != 7:
+			continue
+		for x in N:
+			var a := x % 8
+			if (a != 2 and a != 7) or spel.stad.tegel(x, y) != Stad.STOEP:
+				continue
+			var p := Vector2(x * T + (10 if a == 2 else T - 10), y * T + (10 if b == 2 else T - 10))
+			var naar_weg := Vector2(-1 if a == 2 else 1, -1 if b == 2 else 1).normalized()
+			var kop := p + naar_weg * 10
+			_voeg_toe(st, paal, grijs, Transform3D(Basis(), Vector3(p.x, 30, p.y) * S))
+			_voeg_toe(st, _doos_arrays, grijs, Transform3D(
+				Basis(Vector3.UP, -naar_weg.angle()) * Basis.from_scale(Vector3(14, 2, 2) * S), Vector3((p.x + kop.x) / 2, 60, (p.y + kop.y) / 2) * S))
+			_voeg_toe(kapjes, _doos_arrays, Color.WHITE, Transform3D(Basis.from_scale(Vector3(10, 3, 10) * S), Vector3(kop.x, 58.5, kop.y) * S))
+			# Lichtvlek: een plat vierkant op de grond met UV van 0 tot 1
+			var mid := naar_weg * 20 + kop
+			for hoek in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+				poelen.set_uv(hoek)
+				poelen.add_vertex(Vector3(mid.x + (hoek.x * 2 - 1) * r, 1.0, mid.y + (hoek.y * 2 - 1) * r) * S)
+	_lampen = MeshInstance3D.new()
+	_lampen.mesh = kapjes.commit()
+	_lampen.material_override = _lamp_mat
+	_lampen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_lampen)
+	_poelen = MeshInstance3D.new()
+	_poelen.mesh = poelen.commit()
+	_poelen.material_override = _poel_mat
+	_poelen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_poelen)
+
+
 # ------------------------------------------------------------------ opbouw
+
+func _maak_materialen() -> void:
+	var sh := Shader.new()
+	sh.code = GEVEL_SHADER
+	_gevel_mat = ShaderMaterial.new()
+	_gevel_mat.shader = sh
+	var sh2 := Shader.new()
+	sh2.code = POEL_SHADER
+	_poel_mat = ShaderMaterial.new()
+	_poel_mat.shader = sh2
+	_lamp_mat = StandardMaterial3D.new()
+	_lamp_mat.albedo_color = Color("#d8d4c8")
+	_lamp_mat.emission_enabled = true
+	_lamp_mat.emission = Color("#ffd98a")
+	_lamp_mat.emission_energy_multiplier = 0.0
+
 
 func _maak_omgeving() -> void:
 	var lucht := ProceduralSkyMaterial.new()
@@ -283,6 +431,12 @@ func _maak_omgeving() -> void:
 	env.fog_light_color = Color("#9fcdee")
 	env.fog_density = 0.004
 	env.fog_sky_affect = 0.3
+	# Gloed (bloom): alles wat feller is dan 1.0 (lampen, verlichte ramen) krijgt een stralenkrans
+	env.glow_enabled = true
+	env.glow_intensity = 0.9
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.0
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	_env = env
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -363,6 +517,8 @@ func _vlak(maat: Vector2, plek: Vector3, mat: Material) -> void:
 func _maak_stad() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var gevels := SurfaceTool.new()   # alle muren met ramen: één model met de raam-shader
+	gevels.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var kroon := _cilinder_arrays(1, 0, 1, 8)    # kegel van 1 x 1 pixel, schalen we op
 	var stam := _cilinder_arrays(3, 4, 14, 6)
 	var vijver := _cilinder_arrays(30, 30, 1, 16)
@@ -399,10 +555,10 @@ func _maak_stad() -> void:
 		if b.gesplitst:
 			# Twee gebouwen naast elkaar, met verschillende hoogtes
 			var h2: float = 30 + b.ac[2][0] * 120
-			_doos(st, Vector3(s / 2 - 6, h, s - 8), kleur, Vector3(x0 + s * 0.25 + 2, h / 2, mz))
-			_doos(st, Vector3(s / 2 - 6, h2, s - 8), b.kleur2, Vector3(x0 + s * 0.75 - 2, h2 / 2, mz))
+			_gebouw(gevels, Vector3(s / 2 - 6, h, s - 8), kleur, Vector3(x0 + s * 0.25 + 2, h / 2, mz), willekeurig)
+			_gebouw(gevels, Vector3(s / 2 - 6, h2, s - 8), b.kleur2, Vector3(x0 + s * 0.75 - 2, h2 / 2, mz), willekeurig + 0.5)
 		else:
-			_doos(st, Vector3(s - 8, h, s - 8), kleur, Vector3(mx, h / 2, mz))
+			_gebouw(gevels, Vector3(s - 8, h, s - 8), kleur, Vector3(mx, h / 2, mz), willekeurig)
 			_doos(st, Vector3(s - 2, 4, s - 2), kleur.darkened(0.3), Vector3(mx, h, mz))  # dakrand
 			for ac in b.ac.slice(0, 3):
 				_doos(st, Vector3(14, 8, 10), Color("#9aa1ab"), Vector3(x0 + 14 + ac[0] * (s - 44), h + 6, z0 + 14 + ac[1] * (s - 44)))
@@ -413,11 +569,16 @@ func _maak_stad() -> void:
 	var ex := (Stad.ISL_X0 + 2) * T
 	var ez := (Stad.ISL_Y0 + 3.5) * T
 	_voeg_toe(st, _cilinder_arrays(150, 170, 6, 24), Color("#6fae5a"), Transform3D(Basis(), Vector3(ex, 1, ez) * S))
-	_doos(st, Vector3(170, 50, 280), Color("#6b7280"), Vector3(ex, 28, ez))
+	_gebouw(gevels, Vector3(170, 50, 280), Color("#6b7280"), Vector3(ex, 28, ez), 0.37)
 	_bord("GEVANGENIS", Color("#6b7280"), Vector3(ex, 75, ez))
 
 	_maak_spoor(st)
+	_maak_lantaarns(st)
 	add_child(_maak_mesh_instance(st))
+	var gevel_model := MeshInstance3D.new()
+	gevel_model.mesh = gevels.commit()
+	gevel_model.material_override = _gevel_mat
+	add_child(gevel_model)
 
 
 func _maak_voertuigen() -> void:
@@ -894,6 +1055,10 @@ func _werk_dag_nacht_bij() -> void:
 	_lucht.ground_horizon_color = lucht
 	_env.fog_light_color = lucht
 	_koplamp.light_energy = dk * 1.6
+	_gevel_mat.set_shader_parameter("nacht", dk)
+	_poel_mat.set_shader_parameter("nacht", dk)
+	_lamp_mat.emission_energy_multiplier = 4.0 * dk
+	_poelen.visible = dk > 0  # overdag hoeft de videokaart ze niet te tekenen
 
 
 ## Schijven bij de belangrijke deuren, zodat je ze in 3D ook ziet.
