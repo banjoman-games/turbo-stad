@@ -1,0 +1,546 @@
+extends CanvasLayer
+## Tekent de binnenruimtes (huis, winkel, villa, gevangenis, ...) bovenop de stad.
+## Werkt in 2D én in 3D: het is een CanvasLayer die over alles heen ligt.
+##
+## De kamer zelf is een Node2D die we steeds in het midden van het scherm zetten.
+## Daardoor kunnen we tekenen in "kamercoördinaten" (0..640 x 0..420), net als
+## in het HTML-spel.
+
+var spel: Spel
+var _kamer: Node2D
+var _achter: ColorRect
+
+
+func _ready() -> void:
+	layer = 5
+	_achter = ColorRect.new()
+	_achter.color = Color("#10161f")
+	_achter.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_achter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_achter)
+	_kamer = Node2D.new()
+	add_child(_kamer)
+	_kamer.draw.connect(_teken)
+	hide()
+
+
+func _process(_delta: float) -> void:
+	visible = spel != null and spel.kamer != ""
+	if not visible:
+		return
+	if spel.bokszak > 0:
+		spel.bokszak -= 1
+	var scherm := get_viewport().get_visible_rect().size
+	var schaal := minf(1.0, minf(scherm.x / (Spel.RW + 80), (scherm.y - 40) / (Spel.RH + 150)))
+	_kamer.scale = Vector2(schaal, schaal)
+	_kamer.position = ((scherm - Vector2(Spel.RW, Spel.RH) * schaal) / 2).round()
+	_kamer.queue_redraw()
+
+
+# ------------------------------------------------------------------ tekenhulpjes (zoals canvas in HTML)
+
+func _k(c) -> Color:
+	return c if c is Color else Color(c)
+
+
+func box(x: float, y: float, w: float, h: float, c, lijn = "#1d0f05") -> void:
+	_kamer.draw_rect(Rect2(x + 5, y + 6, w, h), Color(0, 0, 0, 0.2))
+	_kamer.draw_rect(Rect2(x, y, w, h), _k(c))
+	_kamer.draw_rect(Rect2(x + 1.5, y + 1.5, w - 3, h - 3), _k(lijn), false, 3)
+
+
+func label(t: String, x: float, y: float, c = "#1d0f05", grootte := 15) -> void:
+	Teken.tekst(_kamer, Vector2(x, y), t, grootte, _k(c))
+
+
+func R(x: float, y: float, w: float, h: float, c) -> void:
+	_kamer.draw_rect(Rect2(x, y, w, h), _k(c))
+
+
+func SR(x: float, y: float, w: float, h: float, c, dikte := 2.0) -> void:
+	_kamer.draw_rect(Rect2(x, y, w, h), _k(c), false, dikte)
+
+
+func C(x: float, y: float, r: float, c) -> void:
+	_kamer.draw_circle(Vector2(x, y), r, _k(c))
+
+
+func CS(x: float, y: float, r: float, c, dikte := 2.0) -> void:
+	_kamer.draw_arc(Vector2(x, y), r, 0, TAU, 32, _k(c), dikte)
+
+
+func E(x: float, y: float, rx: float, ry: float, c) -> void:
+	_kamer.draw_colored_polygon(Teken.ellips(Vector2(x, y), Vector2(rx, ry), 24), _k(c))
+
+
+func ES(x: float, y: float, rx: float, ry: float, c, dikte := 2.0) -> void:
+	_kamer.draw_polyline(Teken.gesloten(Teken.ellips(Vector2(x, y), Vector2(rx, ry), 24)), _k(c), dikte)
+
+
+func A(x: float, y: float, r: float, a0: float, a1: float, c, dikte := 2.0) -> void:
+	if a1 <= a0:
+		a1 += TAU
+	_kamer.draw_arc(Vector2(x, y), r, a0, a1, 24, _k(c), dikte)
+
+
+func AF(x: float, y: float, r: float, a0: float, a1: float, c) -> void:
+	if a1 <= a0:
+		a1 += TAU
+	_kamer.draw_colored_polygon(Teken.boog(Vector2(x, y), r, a0, a1, 16), _k(c))
+
+
+func L(x1: float, y1: float, x2: float, y2: float, c, dikte := 2.0) -> void:
+	_kamer.draw_line(Vector2(x1, y1), Vector2(x2, y2), _k(c), dikte)
+
+
+func groot(t: String, x: float, y: float, c, grootte: int) -> void:
+	Teken.tekst(_kamer, Vector2(x, y - grootte * 0.3), t, grootte, _k(c))
+
+
+# ------------------------------------------------------------------ de kamer
+
+func _teken() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	var r: Dictionary = spel.kamers[spel.kamer]
+	var fl: Dictionary = spel.verdieping()
+	var vd := spel.vd
+	var stijl: String = fl.get("stijl", r.stijl)
+	# vloer
+	match stijl:
+		"yard":
+			R(0, 0, RW, RH, "#a8a29e")
+			for y in range(0, int(RH), 60):
+				for x in range(0, int(RW), 60):
+					R(x + 2, y + 2, 56, 56, "#9a948f")
+		"court":
+			R(0, 0, RW, RH, "#c2703d")
+			for x in range(0, int(RW), 40):
+				R(x, 0, 20, RH, "#b4652f")
+		"plank":
+			R(0, 0, RW, RH, "#b98a5e" if vd == 2 else "#c98f55")
+			for y in range(0, int(RH), 28):
+				L(0, y, RW, y, "#a8723f")
+				for x in range((y / 28 % 2) * 60, int(RW), 120):
+					L(x, y, x, y + 28, "#a8723f")
+		"rubber":
+			R(0, 0, RW, RH, "#2f3542")
+			for y in range(0, int(RH), 50):
+				for x in range((y / 50 % 2) * 50, int(RW), 100):
+					R(x, y, 50, 50, "#363c4a")
+		"stone":
+			for y in range(0, int(RH), 36):
+				for x in range((y / 36 % 2) * 24, int(RW) + 48, 48):
+					var rr := Rect2(x - 24, y, 46, 34).intersection(Rect2(0, 0, RW, RH))
+					if rr.size.x > 0:
+						_kamer.draw_rect(rr, Color("#9ca3af") if fmod((x + y) / 12.0, 3.0) < 1.5 else Color("#a8afb8"))
+		_:
+			var c: Array = [["#e9eef2", "#d5dde4"], ["#f3e9f7", "#e4d5ec"], ["#eaf5e9", "#d5e8d3"]][mini(vd, 2)]
+			for y in range(0, int(RH), 40):
+				for x in range(0, int(RW), 40):
+					R(x, y, 40, 40, c[0] if ((x + y) / 40) % 2 else c[1])
+	var f := "_vloer_%s_%d" % [spel.kamer, vd]
+	if has_method(f):
+		call(f)
+	_teken_gevangenen()
+	var slot: bool = r.get("op_slot", false)
+	# trap
+	if not slot and not r.get("geen_trap", false):
+		var t := Spel.TRAP
+		box(t.position.x, t.position.y, t.size.x, t.size.y, "#8a6a4a")
+		for k in 6:
+			R(t.position.x + 4, t.position.y + 6 + k * 15, t.size.x - 8, 6, "#6b4f33")
+		label("Trap", t.position.x + t.size.x / 2, t.position.y - 10)
+	# muren en uitgang
+	var muur: String = r.muur
+	R(0, 0, RW, 14, muur)
+	R(0, 0, 14, RH, muur)
+	R(RW - 14, 0, 14, RH, muur)
+	if slot and vd == 1:
+		R(0, RH - 14, RW, 14, muur)
+	elif slot:
+		R(0, RH - 14, RW, 14, muur)
+		if not (spel.gevangenis != null and spel.gevangenis.open):
+			for x in range(20, int(RW), 22):
+				R(x, RH - 44, 6, 40, "#d1d5db")
+		else:
+			for x in range(20, int(RW / 2 - 50), 22):
+				R(x, RH - 44, 6, 40, "#d1d5db")
+			for x in range(int(RW / 2 + 60), int(RW), 22):
+				R(x, RH - 44, 6, 40, "#d1d5db")
+			R(RW / 2 - 50, RH - 44, 110, 44, "#7dff8a55")
+			label("CELDEUR OPEN", RW / 2, RH - 22)
+	elif vd == 0:
+		R(0, RH - 14, RW / 2 - 40, 14, muur)
+		R(RW / 2 + 40, RH - 14, RW / 2 - 40, 14, muur)
+		R(RW / 2 - 40, RH - 30, 80, 30, "#7dff8a55")
+		label("UITGANG", RW / 2, RH - 16)
+	else:
+		R(0, RH - 14, RW, 14, muur)
+	if spel.kamer == "shop":
+		for sp in fl.plekken:
+			R(sp.p.x - 28, sp.p.y + 2, 56, 20, "#ffd23f")
+			label("€%d" % Spel.GAD[sp.i].p, sp.p.x, sp.p.y + 12)
+	# speler
+	var o: Dictionary = spel.outfit
+	Teken.poppetje(_kamer, spel.kpos, spel.khoek, spel.kloop, o, spel.voorraad.helm > 0 and o.helm, spel.voorraad.vest > 0 and o.vest, true)
+	var hint := spel.kamer_hint()
+	if hint != "":
+		var w := ThemeDB.fallback_font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 24
+		R(spel.kpos.x - w / 2, spel.kpos.y - 52, w, 28, "#000c")
+		label(hint, spel.kpos.x, spel.kpos.y - 38, "#ffffff", 17)
+	# naam van de verdieping
+	var voor := {"home": "Thuis · ", "shop": "Winkel · ", "villa": "Villa Bram · ", "rhome": "Huis van Ronnie · ",
+		"bank": "Turbo Bank · ", "burgle": "Inbraak · "}
+	var titel: String = voor.get(spel.kamer, "") + spel.vd_naam()
+	var tw := ThemeDB.fallback_font.get_string_size(titel, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 28
+	R(RW / 2 - tw / 2, -44, tw, 32, "#000c")
+	label(titel, RW / 2, -28, "#ffffff", 18)
+	for k in r.floors.size():
+		R(RW + 10, RH - 30 - k * 26, 16, 20, "#ffd23f" if k == vd else "#ffffff44")
+	if spel.toast_t > 0:
+		var w2 := ThemeDB.fallback_font.get_string_size(spel.toast, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 30
+		R(RW / 2 - w2 / 2, RH + 12, w2, 36, "#000c")
+		label(spel.toast, RW / 2, RH + 30, "#ffd23f", 20)
+
+
+func _teken_gevangenen() -> void:
+	if spel.vd != 1 or not spel.kamers[spel.kamer].get("op_slot", false) or spel.gevangenis == null:
+		return
+	for m in spel.gevangenen:
+		var o := {"shirt": m.kleur, "pants": "#2b2b3a", "hair": "#3a2a1a", "hat": "geen"}
+		Teken.poppetje(_kamer, Vector2(m.x, m.y), m.a, m.loop, o)
+		label(m.naam, m.x, m.y - 18, "#ffffff", 11)
+	if spel.kamer == "islecell" and spel.bal_houder < spel.gevangenen.size():
+		var m: Dictionary = spel.gevangenen[spel.bal_houder]
+		var b := absf(sin(Time.get_ticks_msec() / 120.0)) * 6
+		C(m.x + 10, m.y + 8 - b, 6, "#ff8a1f")
+		CS(m.x + 10, m.y + 8 - b, 6, "#1d0f05", 1.5)
+
+
+# ------------------------------------------------------------------ meubels per verdieping
+
+func _vloer_home_0() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	box(RW - 130, 16, 114, 70, "#e9eef2"); R(RW - 120, 60, 40, 5, "#9aa4ae"); label("Koelkast", RW - 73, 40)
+	box(RW - 300, 16, 160, 50, "#b0805a"); R(RW - 280, 26, 50, 30, "#9aa4ae")
+	for k in 2: C(RW - 195 + k * 34, 41, 11, "#333")
+	label("Keuken", RW - 220, 82)
+	E(320, RH - 160, 140, 60, "#ff7ab055")
+	box(140, RH - 140, 170, 56, "#5aa58a"); R(150, RH - 132, 72, 40, "#4a8a72"); R(230, RH - 132, 72, 40, "#4a8a72"); label("Bank", 225, RH - 70)
+	box(260, 150, 120, 80, "#8a5a3a"); C(300, 180, 10, "#ffd23f"); C(338, 198, 9, "#e8412c")
+	box(RW - 90, RH - 170, 74, 110, "#2b2b3a"); R(RW - 80, RH - 160, 54, 90, "#3ff2ff"); label("Tv", RW - 53, RH - 46, "#fff")
+	C(60, 60, 22, "#2f8a4a"); C(54, 54, 12, "#3fa95c")
+
+
+func _vloer_home_1() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	box(16, 16, 150, 110, "#3f6fd6"); R(26, 24, 56, 94, "#fff"); R(90, 24, 68, 94, "#ffd23f")
+	for k in 4: R(90, 32 + k * 22, 68, 4, "#e8b800")
+	label("Bed", 91, 140)
+	box(190, 16, 90, 44, "#a0703f"); R(234, 20, 2, 36, "#7a4f2a"); label("Kast", 235, 72)
+	R(394, 0, RW - 394, RH, "#d9eef5")
+	for x in range(394, int(RW), 30): L(x, 0, x, RH, "#b8d8e4")
+	for y in range(0, int(RH), 30): L(394, y, RW, y, "#b8d8e4")
+	R(380, 0, 14, 250, "#7a4b8f")
+	box(RW - 110, 16, 94, 94, "#bfe3fa"); C(RW - 63, 40, 8, "#9aa4ae")
+	for k in 6: R(RW - 80 + k * 7, 54 + (k % 2) * 8, 3, 10, "#4ab3e8")
+	label("Douche", RW - 63, 124)
+	box(RW - 200, 16, 50, 50, "#fff"); E(RW - 175, 46, 14, 12, "#e9eef2")
+	box(RW - 100, 200, 84, 40, "#fff"); E(RW - 58, 220, 20, 10, "#bfe3fa"); label("Wastafel", RW - 58, 256)
+	label("Badkamer", 510, 300, "#4a6a7a")
+
+
+func _vloer_home_2() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	for x in range(0, int(RW), 80): R(x, 0, 8, RH, "#00000018")
+	box(190, 16, 60, 56, "#6b7280"); R(198, 24, 44, 40, "#4b5563"); CS(220, 44, 9, "#ffd23f", 3); L(220, 44, 226, 38, "#ffd23f", 3); label("Kluis", 220, 84)
+	box(RW - 120, 16, 90, 60, "#2b2b3a"); R(RW - 110, 24, 70, 30, "#ff3fd8"); C(RW - 95, 64, 5, "#ffe23f"); C(RW - 55, 64, 5, "#3ff2ff"); label("Spelcomputer", RW - 75, 90)
+	for k in 5:
+		var X := RW - 165 + (k % 3) * 48
+		var Y := RH - 125 + (k / 3) * 52
+		box(X, Y, 42, 44, "#d9a066"); R(X + 18, Y, 6, 44, "#f3d9a4")
+	label("Oude dozen", RW - 95, RH - 8)
+	box(300, 180, 40, 40, "#8a93b8"); C(320, 200, 12, "#1d1b4a"); L(320, 200, 350, 170, "#cfd6de", 6); label("Telescoop", 320, 232)
+
+
+func _vloer_shop_0() -> void:
+	var RW := Spel.RW
+	box(220, 200, 160, 56, "#c9a06a")
+	var kl := ["#e8412c", "#ffd23f", "#27ae60", "#f2994a", "#fff", "#8a5a3a"]
+	for j in 6: C(236 + j * 26, 228, 9, kl[j])
+	label("Boodschappen", 300, 190)
+	box(RW - 200, 170, 184, 60, "#e8412c"); R(RW - 190, 180, 164, 10, "#fff"); C(RW - 108, 210, 14, "#ffb347"); R(RW - 122, 206, 28, 6, "#7a4a1a"); label("Snackbar", RW - 108, 246)
+	box(30, 120, 60, 130, "#3d5a80"); R(40, 140, 40, 30, "#9aa4ae"); label("Kassa", 60, 264)
+	R(96, 170, 16, 18, "#fff"); SR(96, 170, 16, 18, "#5a3a1a", 3); R(98, 172, 12, 5, "#6b3f22"); A(114, 179, 5, -1.5, 1.5, "#5a3a1a", 3); label("Koffie", 104, 158)
+	E(60, 96, 10, 14, "#27ae60"); C(60, 96, 7, "#f1c27d")
+	R(80, 56, 96, 28, "#fff"); label("Welkom!", 128, 70)
+	var rek := [[160, 16], [300, 16], [440, 16]]
+	for k in 3:
+		box(rek[k][0], rek[k][1], 120, 40, "#c9a06a")
+		for j in 5: R(rek[k][0] + 10 + j * 22, rek[k][1] + 8, 14, 24, ["#4ab3e8", "#e8412c", "#7dff8a"][k])
+	label("Drinken", 360, 72)
+
+
+func _vloer_shop_1() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	var cols := ["#4ab3e8", "#2b2b3a", "#c7cbd2", "#ff7ab0"]
+	var namen := ["Waterballonnen", "Olie", "Rookbommen", "Lak"]
+	var vakken := [[16, 16, 130, 60], [166, 16, 130, 60], [316, 16, 130, 60], [RW - 190, 16, 174, 60]]
+	for k in 4:
+		var v: Array = vakken[k]
+		box(v[0], v[1], v[2], v[3], "#c9a06a")
+		for j in 5:
+			if k == 0: C(v[0] + 18 + j * 24, v[1] + 30, 9, cols[k])
+			else: R(v[0] + 10 + j * 24, v[1] + 14, 16, 32, cols[k])
+		label(namen[k], v[0] + v[2] / 2.0, v[1] + v[3] + 14)
+	groot("GADGETS", RW / 2 + 60, RH / 2 + 40, "#ffd23f", 28)
+
+
+func _vloer_shop_2() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	box(40, 16, 150, 50, "#c9a06a")
+	for j in 4:
+		var c: String = ["#e8412c", "#2f80ed", "#ffd23f", "#27ae60"][j]
+		AF(62 + j * 36, 44, 12, PI, 0, c); R(50 + j * 36, 42, 24, 5, c)
+	label("Helmen", 115, 78)
+	box(250, 16, 150, 50, "#c9a06a")
+	for j in 4: R(260 + j * 36, 24, 26, 32, "#ff8a1f"); R(260 + j * 36, 36, 26, 5, "#ffe066")
+	label("Vesten", 325, 78)
+	box(RW - 200, 16, 170, 60, "#c9a06a")
+	for j in 3:
+		var X := RW - 170 + j * 50
+		AF(X, 46, 20, PI, 0, ["#e8412c", "#7dff8a", "#c77dff"][j])
+		_kamer.draw_polyline(PackedVector2Array([Vector2(X - 20, 46), Vector2(X, 62), Vector2(X + 20, 46)]), Teken.RAND, 2)
+	label("Parachutes", RW - 115, 88)
+	groot("VEILIG AVONTUUR", RW / 2 + 40, RH / 2 + 40, "#ffd23f", 24)
+
+
+func _deur_rechts(kleur: String) -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	R(RW - 40, RH / 2 - 40, 26, 80, "#7dff8a55")
+	for k in 4: R(RW - 38, RH / 2 - 36 + k * 20, 22, 4, kleur)
+	label("Deur", RW - 62, RH / 2 - 52)
+
+
+func _vloer_cell_0() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	box(20, 20, 160, 70, "#8a93b8"); R(28, 28, 50, 54, "#e9eef2"); label("Bed", 100, 104)
+	box(RW - 200, 20, 60, 60, "#e9eef2"); E(RW - 170, 52, 16, 14, "#cfd6de")
+	box(RW - 200, RH - 120, 90, 60, "#8a5a3a"); R(RW - 180, RH - 104, 30, 22, "#e8412c"); label("Tafel", RW - 155, RH - 48)
+	_deur_rechts("#4b5563")
+
+
+func _vloer_cell_1() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	ES(RW / 2, RH / 2 + 20, 220, 120, "#fff6", 4)
+	box(RW / 2 - 30, 20, 60, 60, "#6b7280"); L(RW / 2 - 24, 40, RW / 2 + 24, 40, "#d1d5db", 6); label("Stang", RW / 2, 90)
+	box(120, RH - 80, 140, 30, "#8a5a3a"); box(RW - 260, RH - 80, 140, 30, "#8a5a3a"); label("Bankjes", RW / 2, RH - 30)
+	box(RW - 90, RH / 2 + 60, 60, 80, "#4b5563"); R(RW - 70, RH / 2 + 80, 20, 20, "#ffd23f"); label("Wachttoren", RW - 60, RH / 2 + 48)
+	R(14, RH / 2 - 40, 26, 80, "#7dff8a55"); label("Deur", 52, RH / 2 - 52)
+
+
+func _vloer_islecell_0() -> void:
+	var RW := Spel.RW
+	box(20, 20, 160, 70, "#6b7280"); R(28, 28, 50, 54, "#d1d5db"); label("Brits", 100, 104)
+	box(RW - 200, 20, 60, 60, "#87ceeb")
+	for k in 4: R(RW - 196 + k * 16, 20, 4, 60, "#374151")
+	label("Raam", RW - 170, 92)
+	box(260, 160, 120, 70, "#8a5a3a"); C(300, 190, 12, "#d9a066"); C(340, 195, 10, "#f3e3c4"); label("Eettafel", 320, 246)
+	_deur_rechts("#374151")
+
+
+func _vloer_islecell_1() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	SR(60, 30, RW - 120, RH - 60, "#ffffffcc", 4); L(60, RH / 2, RW - 60, RH / 2, "#ffffffcc", 4); CS(RW / 2, RH / 2, 50, "#ffffffcc", 4)
+	A(RW / 2, 30, 90, 0, PI, "#ffffffcc", 4); A(RW / 2, RH - 30, 90, PI, TAU, "#ffffffcc", 4)
+	for y in [44.0, RH - 44]:
+		R(RW / 2 - 30, y - (30 if y < RH / 2 else -26), 60, 4, "#fff")
+		CS(RW / 2, y + (10 if y < RH / 2 else -10), 12, "#e8412c", 4)
+	box(RW - 80, 30, 60, 40, "#9ca3af"); C(RW - 50, 50, 8, "#4ab3e8"); label("Water", RW - 50, 82)
+	R(14, RH / 2 - 40, 26, 80, "#7dff8a55"); label("Deur", 52, RH / 2 - 52)
+
+
+func _ronnie(x: float, y: float) -> void:
+	E(x, y, 7, 11, "#ff8a1f"); C(x, y - 1, 6, "#f1c27d"); AF(x - 1, y - 1, 5.5, PI / 2, PI * 1.5, "#111")
+
+
+func _vloer_escape_0() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	for i in range(0, 40):
+		var t0 := i / 40.0
+		var t1 := (i + 0.5) / 40.0
+		var omtrek := func(t: float) -> Vector2:
+			var w := RW - 40
+			var h := RH - 40
+			var s := t * 2 * (w + h)
+			if s < w: return Vector2(20 + s, 20)
+			s -= w
+			if s < h: return Vector2(20 + w, 20 + s)
+			s -= h
+			if s < w: return Vector2(20 + w - s, 20 + h)
+			return Vector2(20, 20 + h - (s - w))
+		_kamer.draw_line(omtrek.call(t0), omtrek.call(t1), Color("#d1d5db"), 5)
+	E(48, 48, 22, 16, "#1d0f05"); label("Gat in het hek", 90, 92)
+	box(RW - 90, RH / 2 - 40, 60, 80, "#4b5563"); R(RW - 70, RH / 2 - 20, 20, 20, "#ffd23f"); label("Wachttoren", RW - 60, RH / 2 + 56)
+	var sw := sin(Time.get_ticks_msec() / 900.0)
+	var licht: PackedVector2Array = Teken.boog(Vector2(RW - 60, RH / 2), 320, PI + sw * 0.5 - 0.25, PI + sw * 0.5 + 0.25, 10)
+	licht.append(Vector2(RW - 60, RH / 2))
+	_kamer.draw_colored_polygon(licht, Color("#fff3a055"))
+	box(200, 60, 40, 40, "#9ca3af"); label("Kist", 220, 112)
+	if spel.missie == null or spel.missie.st < 2:
+		_ronnie(330, 200)
+		label("Rappe Ronnie", 330, 178, "#fff")
+	else:
+		_ronnie(spel.kpos.x - 26, spel.kpos.y + 10)
+
+
+func _vloer_villa_0() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	R(RW / 2 - 150, 20, 300, 150, "#7f1d1d55")
+	box(RW / 2 - 110, 40, 220, 60, "#6b3f22"); R(RW / 2 - 60, 50, 40, 30, "#f3e3c4"); R(RW / 2 + 20, 52, 40, 26, "#111"); label("Bureau van Bram", RW / 2, 116)
+	box(30, 30, 70, 90, "#4b5563"); CS(65, 75, 12, "#ffd23f", 3); label("Kluis", 65, 134)
+	box(RW - 150, RH - 150, 130, 60, "#7f1d1d"); label("Leren bank", RW - 85, RH - 78)
+	box(RW - 70, 30, 50, 50, "#e9eef2"); label("Bar", RW - 45, 92)
+	R(RW / 2 - 80, RH - 120, 160, 40, "#ffd23f"); label("BRAM & CO", RW / 2, RH - 100, "#1d0f05", 18)
+
+
+func _vloer_villa_1() -> void:
+	box(20, 20, 170, 120, "#7c3aed"); R(30, 30, 50, 100, "#fff"); R(90, 30, 90, 100, "#ffd23f"); label("Groot bed", 105, 154)
+	R(300, 170, 280, 140, "#4ab3e8"); SR(300, 170, 280, 140, "#fff", 6)
+	for k in 6: R(320 + k * 42, 200 + sin(Time.get_ticks_msec() / 400.0 + k) * 6, 24, 4, "#ffffff66")
+	label("Zwembad", 440, 326)
+
+
+func _vloer_rhome_0() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	box(20, 20, 150, 100, "#ff8a1f"); R(28, 28, 50, 84, "#fff"); label("Bed", 95, 134)
+	box(RW - 130, 16, 114, 70, "#e9eef2"); label("Koelkast", RW - 73, 40)
+	box(220, RH - 140, 170, 56, "#5aa58a"); label("Bank", 305, RH - 70)
+	box(RW - 90, RH - 170, 74, 110, "#2b2b3a"); R(RW - 80, RH - 160, 54, 90, "#ff3fd8"); label("Tv", RW - 53, RH - 46, "#fff")
+	label("Eindelijk vrij en een eigen huis!", RW / 2, RH / 2, "#fff", 16)
+
+
+func _vloer_rhome_1() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	box(RW - 200, 20, 180, 60, "#1f2937")
+	for k in 3: R(RW - 190 + k * 58, 28, 48, 34, ["#ff3fd8", "#5df2ff", "#ffd23f"][k])
+	label("Arcadekasten", RW - 110, 92)
+	box(RW / 2 - 40, 20, 80, 30, "#fff"); ES(RW / 2, 52, 18, 7, "#ff6b1a", 4); label("Basket", RW / 2, 66)
+	box(RW - 80, RH - 200, 60, 120, "#7c2d12"); C(RW - 50, RH - 140, 22, "#fef3c7"); C(RW - 50, RH - 140, 6, "#dc2626"); label("Darts", RW - 50, RH - 70)
+	box(220, RH - 120, 140, 50, "#9333ea"); label("Zitzakken", 290, RH - 58)
+
+
+func _vloer_rhome_2() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	box(RW - 170, 30, 120, 60, "#374151")
+	for k in 4: R(RW - 160 + k * 28, 48, 18, 6, "#f97316")
+	label("Barbecue", RW - 110, 104)
+	box(RW / 2 - 60, RH / 2 - 30, 120, 60, "#f5f5f4"); R(RW / 2 - 52, RH / 2 - 22, 104, 44, "#38bdf8"); label("Ligbedden", RW / 2, RH / 2 + 48)
+	box(40, 30, 60, 60, "#94a3b8"); R(64, 20, 12, 40, "#1e293b"); label("Telescoop", 70, 104)
+	for p in [[RW - 40, RH - 60], [RW - 80, RH - 50], [220, 40]]: C(p[0], p[1], 16, "#22c55e")
+
+
+func _vloer_burgle_0() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	box(20, 20, 150, 100, "#3f6fd6"); R(28, 28, 50, 84, "#fff")
+	var slaapt := spel.donker() > 0.5
+	C(52, 60, 10, "#f1c27d"); label("Zzz..." if slaapt else "Wakker!", 100, 134, "#1d0f05" if slaapt else "#e8412c")
+	box(RW - 150, 20, 130, 50, "#a0703f"); label("Dressoir", RW - 85, 84)
+	box(230, 180, 170, 70, "#8a5a3a"); label("Bureau", 315, 264)
+	box(RW - 110, RH - 170, 80, 110, "#2b2b3a"); label("Kast", RW - 70, RH - 46, "#fff")
+	for b in [[0, RW - 85, 40], [1, 315, 205], [2, RW - 70, RH - 140], [3, 190, 30]]:
+		if b[0] < spel.buit.size() and not spel.buit[b[0]].gepakt:
+			C(b[1], b[2], 7, "#ffd23f"); CS(b[1], b[2], 7, "#1d0f05", 2)
+
+
+func _vloer_gym_0() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	var nu := Time.get_ticks_msec()
+	R(30, 24, RW - 60, 14, "#cfe8ff55"); label("SPORTSCHOOL SPIERBAL", RW / 2, 33, "#ff9f1c")
+	for k in 2:
+		var x := 60 + k * 96
+		box(x, 50, 84, 58, "#374151"); R(x + 8, 58, 68, 34, "#111827")
+		for st in 6: R(x + 10 + fmod(nu / 30.0 + st * 12, 64), 60, 3, 30, "#9ca3af")
+		R(x + 30, 96, 24, 8, "#5df2ff")
+	label("Loopbanden", 150, 124, "#fff")
+	box(RW - 250, 50, 200, 58, "#4b5563")
+	for k in 5: R(RW - 236 + k * 38, 64, 8, 30, "#111"); R(RW - 240 + k * 38, 60, 16, 10, "#ff9f1c"); R(RW - 240 + k * 38, 88, 16, 10, "#ff9f1c")
+	label("Gewichten", RW - 150, 124, "#fff")
+	var sw := sin(nu / 60.0) * minf(1, spel.bokszak / 24.0) * 10
+	L(RW / 2, 150, RW / 2 + sw, 180, "#d1d5db", 3)
+	E(RW / 2 + sw, 200, 18, 26, "#b91c1c"); ES(RW / 2 + sw, 200, 18, 26, "#1d0f05", 2)
+	label("Bokszak", RW / 2, 240, "#fff")
+	box(RW - 64, RH - 190, 40, 64, "#e5e7eb"); R(RW - 58, RH - 186, 28, 26, "#5db7f2"); label("Water", RW - 44, RH - 112, "#fff")
+	box(40, RH - 150, 120, 40, "#7c4a2a")
+	R(RW / 2 - 110, RH - 172, 220, 52, "#000a")
+	label("Snelheid " + "●".repeat(spel.fit.spd) + "○".repeat(Spel.FIT_MAX - spel.fit.spd), RW / 2, RH - 154, "#fff", 14)
+	label("Kracht " + "●".repeat(spel.fit.str) + "○".repeat(Spel.FIT_MAX - spel.fit.str), RW / 2, RH - 132, "#fff", 14)
+
+
+func _vloer_rcshop_0() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	label("RC-VLIEGSHOP RUUD", RW / 2, 30, "#5df2ff")
+	var t := Time.get_ticks_msec() / 1000.0
+	for i in 3:
+		var m: Dictionary = Spel.RCM[i]
+		var x := 170 + i * 150 + sin(t + i) * 8
+		var y := 36 + cos(t * 1.3 + i) * 3
+		L(x, 0, x, y, "#0006", 1)
+		Teken.vliegtuig(_kamer, Vector2(x, y + 8), PI / 2 + sin(t + i) * 0.3, Color(m.c), 0, false, 0.35)
+	box(RW / 2 - 160, 56, 320, 50, "#a16207"); R(RW / 2 - 150, 62, 300, 10, "#fde68a")
+	C(RW / 2 + 120, 46, 13, "#0e7490"); C(RW / 2 + 120, 40, 8, "#f2c49b"); label("Ruud", RW / 2 + 150, 40, "#fff")
+	for x in [40.0, RW - 110]:
+		box(x, 150, 70, 170, "#bfe3fa", "#1e3a5f")
+		for i in 3:
+			Teken.vliegtuig(_kamer, Vector2(x + 35, 186 + i * 50), -PI / 2, Color(Spel.RCM[i].c), 0, false, 0.3)
+	R(RW / 2 - 130, RH - 180, 260, 40, "#000a")
+	label("Je hebt nog geen RC-vliegtuig" if spel.rc_keuze < 0 else "Jouw vliegtuig: " + Spel.RCM[spel.rc_keuze].n, RW / 2, RH - 160, "#fff", 14)
+
+
+func _vloer_bank_0() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	box(40, 40, RW - 80, 50, "#a8a29e")
+	for k in 4: R(70 + k * 130, 50, 90, 30, "#bfe3fa")
+	label("Loketten", RW / 2, 104)
+	box(RW - 120, RH / 2 - 60, 90, 120, "#6b7280"); CS(RW - 75, RH / 2, 30, "#ffd23f", 5)
+	var m = spel.bank_missie()
+	for k in 6:
+		var a: float = k * PI / 3 + (m.crack / 10.0 if m != null else 0.0)
+		L(RW - 75, RH / 2, RW - 75 + cos(a) * 26, RH / 2 + sin(a) * 26, "#ffd23f", 5)
+	label("Kluis", RW - 75, RH / 2 + 78)
+	if m != null and m.alarm and int(Time.get_ticks_msec() / 300.0) % 2:
+		R(0, 0, RW, RH, "#ff303033")
+	if m != null and not m.cracked and m.alarm:
+		R(RW / 2 - 110, RH / 2 - 14, 220, 28, "#000c"); R(RW / 2 - 106, RH / 2 - 10, 212 * m.crack / 100.0, 20, "#7dff8a")
+		label("Kraken: druk steeds op E", RW / 2, RH / 2 + 30, "#fff")
+
+
+func _vloer_bank_1() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	R(0, 0, RW, RH, "#78716c")
+	box(RW - 200, 40, 160, 40, "#a8a29e"); box(RW - 200, RH - 80, 160, 40, "#a8a29e")
+	for k in 10: R(RW - 190 + k * 15, 48, 10, 24, "#ffd23f"); R(RW - 190 + k * 15, RH - 72, 10, 24, "#ffd23f")
+	var m = spel.bank_missie()
+	for k in 3:
+		if m == null or not m.bags[k]:
+			E(200 + k * 120, RH / 2 - 30, 22, 26, "#d6d3d1"); label("€", 200 + k * 120, RH / 2 - 26, "#14532d", 20)

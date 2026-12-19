@@ -1,0 +1,57 @@
+# Turbo Stad – Godot project
+
+## Taal
+- Spreek altijd in het Nederlands.
+
+## Project
+- Turbo Stad is eerder in een andere thread op Claude online gemaakt als HTML-spel.
+- Doel: dit spel namaken in Godot, wederom met zowel een 2D- als een 3D-speloptie.
+- In Godot kan de 3D-versie uiteindelijk veel mooier worden gemaakt.
+- We beginnen met een simpele conversie van het HTML-spel naar Godot.
+
+## Over de gebruiker
+- Heeft nog geen ervaring met Godot.
+- Wil stap voor stap leren hoe Godot werkt en wat je er allemaal mee kunt.
+- Geef af en toe tips om nieuwe dingen uit te proberen, zowel:
+  - voor features die Claude genereert, als
+  - dingen die de gebruiker zelf via de Godot-UI (editor) kan doen.
+
+## Opbouw van het Godot-project
+- Origineel: `origineel/TurboStad.html` (canvas 2D + three.js 3D, ~1700 regels JS). Gebruik dit als bron voor regels, getallen en kleuren.
+- `scripts/stad.gd` (`Stad`): de kaart (90x90 tegels van 56 px), met dezelfde seed-7 random als het origineel, zodat de stad identiek is.
+- Spellogica: een keten van scripts die elkaar uitbreiden (`extends`): `spel_basis.gd` → `spel_leven.gd` → `spel_binnen.gd` → `spel_vervoer.gd` → `spel.gd` (`class_name Spel`, op de node Spel in main.tscn). Alles in pixels, 60 tikken/s in `_physics_process` (1 tik = 1 frame uit het origineel). Weergaven lezen alleen uit `Spel`.
+  - `spel_basis.gd`: auto's, verkeer, voetgangers, politie/sterren, gadgets (`GAD`, `voorraad`), outfit, upgrades.
+  - `spel_leven.gd`: klok (`spel_min`, `donker()`), honger/slaap/leven, ziekenhuis, eigen garages, kluis, omkleden, toeteren, vaste plekken (constanten).
+  - `spel_binnen.gd`: binnenruimtes (`kamers`, `kamer`, `vd` = verdieping, `kpos`), winkel, inbraken, bank, gevangenis/eiland.
+  - `spel_vervoer.gd`: trein, vliegtuig/heli/parachute, RC-vliegtuig, boot, politiebusje, route + auto-rijden (AStarGrid2D over de weg), bestellen/bezorgbus, taxi, beroven.
+  - `spel.gd`: hoofdlus, toetsen, circuitrace, personages (C), telefoon/chat, 15 missies (`MIS`, met lambda's setup/tick/txt), einde (gepakt/K.O./cel), opslaan/laden (JSON in `user://`, 3 vakken).
+  - Verkeer en voetgangers zijn getypeerde binnenklassen (`Spel.Auto`, `Spel.Ped`), geen Dictionaries: dat is ~2x sneller.
+  - Snelheid: rooster voor buren, loop-tabel voor voetgangers, en ver weg minder vaak bijwerken. Een spelstap kost ~2,5 ms headless (meten met een SceneTree-script dat `_physics_process` timet).
+  - Signalen naar main: `melding`, `bericht`, `paneel(soort)` (venster openen), `gepakt(titel, tekst)` (main roept na 2,6 s `na_einde()` aan), `geluid`.
+- `scripts/kaart_2d.gd` + `verkeer_2d.gd`: 2D-weergave met `_draw()`; de kaart, het circuit en de dwarsliggers zijn in stukken geknipt zodat Godot buiten beeld niets tekent. `verkeer_2d` slaat alles buiten `_zicht` over.
+- `scripts/teken.gd` (`Teken`): statische tekenhulpjes (poppetje met outfit, vliegtuig, heli, boot, parachute, ster, randpijl).
+- `scripts/binnen_2d.gd`: CanvasLayer die binnenruimtes tekent (één functie per verdieping, `_vloer_<kamer>_<vd>`), in 2D én 3D.
+- `scripts/nacht_2d.gd`: nacht in 2D via een kleine lichtkaart (SubViewport) + shader op een ColorRect; uit in 3D.
+- `scripts/wereld_3d.gd`: 3D-weergave (14 px = 1 meter). Gebouwen en auto's zijn samengevoegde meshes met vertex colors; munten en voetgangers zijn MultiMeshes. Losse dingen (treinen, vliegtuigen, boot, wrakken, racers...) via `_zet(sleutel, mesh, pos, hoek, hoogte)`: een pool die ongebruikte modellen verbergt. Dag/nacht via `_werk_dag_nacht_bij()`.
+- `scripts/paneel.gd`: alle vensters (kluis, kast, garage, gym, rc, station, missie, race, personages, kaart, telefoon), in code opgebouwd; main pauzeert de boom zolang er een open is.
+- `scripts/muziek.gd`: muziek en radio worden in code gesynthetiseerd (AudioStreamWAV), plus toeters.
+- `scripts/hud.gd` + `hud_overlay.gd`: HUD; de overlay tekent de vermoeidheidsrand, knipperen en in 3D de pijl naar het doel.
+- `scripts/minikaart.gd`, `sterren.gd`: Controls in de HUD die zelf tekenen. Klik op de minikaart = grote kaart.
+- `scripts/menu.gd`: startmenu met 3 opslagvakken (wissen met "Zeker?").
+- `scenes/main.tscn` (hoofdscène), `hud.tscn`, `menu.tscn`. Paneel, binnen_2d, nacht_2d en muziek maakt main.gd in code aan. Toetsen staan in de Input Map (project.godot).
+- Te voet: in 2D loop je in 8 richtingen, in 3D stuur je als een auto (`Spel.besturing_3d`).
+- Testen zonder venster: `godot --headless --path . --quit-after 300 -- --start3d` (of `--start2d`; gebruikt opslagvak 9).
+
+## Stappenplan
+1. ✅ Basis: stad, rijden, verkeer, muntjes, pakketjes bezorgen, HUD, menu, 2D en 3D.
+2. ✅ Minikaart, uitstappen/lopen/instappen/auto stelen (E), voetgangers (omverrijden, zebrapaden, wegrennen).
+3. ✅ Politie en sterren (AStarGrid2D-padvinding), gepakt worden (boete, naar bureau).
+4. ✅ Huis (3 verdiepingen), winkel als binnenruimte, honger/slaap/leven, dag en nacht, ziekenhuis.
+5. ✅ Garage (upgrades), eigen garages, circuitrace, 15 missies van Baas Bram, telefoon (chat, RC, missies, bestellen), personages.
+6. ✅ Trein, vliegtuig/heli/parachute, RC-vliegtuig, gym, inbraken, bank, gevangenis/eiland, boot, taxi, beroven, muziek/radio, opslaan (3 vakken).
+   → De conversie van het HTML-spel is hiermee klaar.
+7. 3D mooier maken (Godot-kracht: belichting, ramen, nacht met koplampen, particles). Pas beginnen na overleg met de gebruiker.
+
+## Volgende sessie
+- We gaan verder met **stap 7: 3D mooier maken**. Bespreek eerst met de gebruiker wat er precies mooier moet, voordat je iets bouwt.
+- Let op de zwakke GPU (Intel HD 510): meet de FPS na elke grote wijziging.

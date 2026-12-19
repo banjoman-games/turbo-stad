@@ -1,0 +1,355 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
+[ext_resource type="Script" path="res://scripts/minikaart.gd" id="2_mini"]
+[ext_resource type="Script" path="res://scripts/sterren.gd" id="3_sterren"]
+
+[sub_resource type="StyleBoxFlat" id="pil"]
+content_margin_left = 14.0
+content_margin_top = 2.0
+content_margin_right = 14.0
+content_margin_bottom = 2.0
+bg_color = Color(0, 0, 0, 0.7)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="turbo_achter"]
+bg_color = Color(0, 0, 0, 0.7)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="turbo_vulling"]
+bg_color = Color(1, 0.54, 0.12, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="bust_vulling"]
+bg_color = Color(0.18, 0.5, 0.93, 1)
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
+
+[sub_resource type="StyleBoxFlat" id="gepakt_bord"]
+content_margin_left = 40.0
+content_margin_top = 10.0
+content_margin_right = 40.0
+content_margin_bottom = 10.0
+bg_color = Color(0.18, 0.5, 0.93, 1)
+corner_radius_top_left = 20
+corner_radius_top_right = 20
+corner_radius_bottom_right = 20
+corner_radius_bottom_left = 20
+
+[node name="HUD" type="CanvasLayer"]
+script = ExtResource("1_hud")
+
+[node name="Bovenbalk" type="HBoxContainer" parent="."]
+offset_left = 10.0
+offset_top = 10.0
+offset_right = 1000.0
+offset_bottom = 46.0
+theme_override_constants/separation = 8
+
+[node name="Geld" type="Label" parent="Bovenbalk"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("pil")
+text = "€ 0"
+
+[node name="Klok" type="Label" parent="Bovenbalk"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("pil")
+text = "Dag 12:00"
+
+[node name="Spullen" type="Label" parent="Bovenbalk"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("pil")
+text = "Tas: 0  Koelkast: 2"
+
+[node name="Tijd" type="Label" parent="Bovenbalk"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("pil")
+text = "Tijd: --"
+
+[node name="Bezorgd" type="Label" parent="Bovenbalk"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("pil")
+text = "Bezorgd: 0"
+
+[node name="Weergave" type="Label" parent="Bovenbalk"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("pil")
+text = "2D  (V = 3D)"
+
+[node name="Sterren" type="Control" parent="Bovenbalk"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(176, 36)
+layout_mode = 2
+script = ExtResource("3_sterren")
+
+[node name="Knoppen" type="HBoxContainer" parent="."]
+offset_left = 10.0
+offset_top = 52.0
+offset_right = 400.0
+offset_bottom = 86.0
+theme_override_constants/separation = 6
+
+[node name="MenuKnop" type="Button" parent="Knoppen"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Menu"
+
+[node name="TelefoonKnop" type="Button" parent="Knoppen"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Telefoon (P)"
+
+[node name="MuziekKnop" type="Button" parent="Knoppen"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Muziek aan (M)"
+
+[node name="DJ" type="Label" parent="."]
+unique_name_in_owner = true
+offset_left = 12.0
+offset_top = 92.0
+offset_right = 620.0
+offset_bottom = 120.0
+theme_override_colors/font_color = Color(1, 0.86, 0.5, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
+
+[node name="Balken" type="GridContainer" parent="."]
+unique_name_in_owner = true
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -230.0
+offset_top = -130.0
+offset_right = -14.0
+offset_bottom = -14.0
+grow_horizontal = 0
+grow_vertical = 0
+columns = 2
+
+[node name="Opdracht" type="Label" parent="."]
+unique_name_in_owner = true
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -400.0
+offset_top = 60.0
+offset_right = 400.0
+offset_bottom = 96.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 24
+text = "Haal een pakketje op bij het pakketdepot!"
+horizontal_alignment = 1
+
+[node name="Melding" type="Label" parent="."]
+unique_name_in_owner = true
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -400.0
+offset_top = -140.0
+offset_right = 400.0
+offset_bottom = -80.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.25, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 10
+theme_override_font_sizes/font_size = 30
+text = "Melding"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Minikaart" type="Control" parent="."]
+unique_name_in_owner = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -194.0
+offset_top = 14.0
+offset_right = -14.0
+offset_bottom = 194.0
+grow_horizontal = 0
+script = ExtResource("2_mini")
+
+[node name="Hint" type="Label" parent="."]
+unique_name_in_owner = true
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -200.0
+offset_top = -110.0
+offset_right = 200.0
+offset_bottom = -76.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(1, 0.82, 0.25, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 1
+
+[node name="TurboTekst" type="Label" parent="."]
+unique_name_in_owner = true
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -150.0
+offset_top = -64.0
+offset_right = 150.0
+offset_bottom = -40.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 16
+text = "TURBO (spatie)"
+horizontal_alignment = 1
+
+[node name="Turbo" type="ProgressBar" parent="."]
+unique_name_in_owner = true
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -150.0
+offset_top = -38.0
+offset_right = 150.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/background = SubResource("turbo_achter")
+theme_override_styles/fill = SubResource("turbo_vulling")
+value = 100.0
+show_percentage = false
+
+[node name="Besturing" type="Label" parent="."]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = -64.0
+offset_right = 560.0
+offset_bottom = -6.0
+grow_vertical = 0
+theme_override_colors/font_color = Color(1, 1, 1, 0.75)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 14
+text = "Pijltjes/WASD: rijden/lopen · Spatie: turbo · E: uit-/instappen · F/Q: gadget
+R: beroven · B: omkleden · C: personage · T: radio · H: toeter · K: kaart
+G: RC-vliegtuig · P: telefoon · M: muziek · V: 2D/3D · Esc: menu"
+
+[node name="Gadget" type="Label" parent="."]
+unique_name_in_owner = true
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = -102.0
+offset_right = 410.0
+offset_bottom = -70.0
+grow_vertical = 0
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("pil")
+text = "Gadgets: koop ze in de winkel"
+
+[node name="Bust" type="ProgressBar" parent="."]
+unique_name_in_owner = true
+visible = false
+anchors_preset = -1
+anchor_left = 0.5
+anchor_top = 0.62
+anchor_right = 0.5
+anchor_bottom = 0.62
+offset_left = -100.0
+offset_right = 100.0
+offset_bottom = 14.0
+grow_horizontal = 2
+theme_override_styles/background = SubResource("turbo_achter")
+theme_override_styles/fill = SubResource("bust_vulling")
+show_percentage = false
+
+[node name="Gepakt" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.53)
+
+[node name="Midden" type="VBoxContainer" parent="Gepakt"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -300.0
+offset_top = -80.0
+offset_right = 300.0
+offset_bottom = 80.0
+grow_horizontal = 2
+grow_vertical = 2
+alignment = 1
+
+[node name="GepaktTitel" type="Label" parent="Gepakt/Midden"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 64
+theme_override_styles/normal = SubResource("gepakt_bord")
+text = "GEPAKT!"
+horizontal_alignment = 1
+
+[node name="GepaktTekst" type="Label" parent="Gepakt/Midden"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 22
+text = "Boete"
+horizontal_alignment = 1
+autowrap_mode = 3

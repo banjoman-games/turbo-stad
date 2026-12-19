@@ -1,0 +1,188 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/menu.gd" id="1_menu"]
+
+[sub_resource type="StyleBoxFlat" id="doos"]
+content_margin_left = 32.0
+content_margin_top = 24.0
+content_margin_right = 32.0
+content_margin_bottom = 24.0
+bg_color = Color(0.075, 0.141, 0.227, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(1, 0.82, 0.25, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+
+[sub_resource type="StyleBoxFlat" id="knop_rood"]
+content_margin_left = 24.0
+content_margin_top = 8.0
+content_margin_right = 24.0
+content_margin_bottom = 8.0
+bg_color = Color(0.84, 0.13, 0.23, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="knop_groen"]
+content_margin_left = 24.0
+content_margin_top = 8.0
+content_margin_right = 24.0
+content_margin_bottom = 8.0
+bg_color = Color(0.18, 0.54, 0.29, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="knop_focus"]
+draw_center = false
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 0.82, 0.25, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+expand_margin_left = 3.0
+expand_margin_top = 3.0
+expand_margin_right = 3.0
+expand_margin_bottom = 3.0
+
+[sub_resource type="ButtonGroup" id="modus_groep"]
+
+[node name="Menu" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_menu")
+
+[node name="Achtergrond" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.106, 0.165, 0.8)
+
+[node name="Midden" type="CenterContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Doos" type="PanelContainer" parent="Midden"]
+custom_minimum_size = Vector2(520, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("doos")
+
+[node name="Lijst" type="VBoxContainer" parent="Midden/Doos"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Titel" type="Label" parent="Midden/Doos/Lijst"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.25, 1)
+theme_override_colors/font_outline_color = Color(0.84, 0.13, 0.23, 1)
+theme_override_constants/outline_size = 12
+theme_override_font_sizes/font_size = 56
+text = "TURBO STAD"
+horizontal_alignment = 1
+
+[node name="Uitleg" type="Label" parent="Midden/Doos/Lijst"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Bezorg pakketjes, ontwijk de politie en overleef in de grote stad!"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Modi" type="HBoxContainer" parent="Midden/Doos/Lijst"]
+layout_mode = 2
+alignment = 1
+
+[node name="Verhaal" type="Button" parent="Midden/Doos/Lijst/Modi"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+toggle_mode = true
+button_pressed = true
+button_group = SubResource("modus_groep")
+text = "Verhaal"
+
+[node name="Verkennen" type="Button" parent="Midden/Doos/Lijst/Modi"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+toggle_mode = true
+button_group = SubResource("modus_groep")
+text = "Verkennen"
+
+[node name="ModusUitleg" type="Label" parent="Midden/Doos/Lijst"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 0.8)
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Knoppen" type="HBoxContainer" parent="Midden/Doos/Lijst"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="Spelen2D" type="Button" parent="Midden/Doos/Lijst/Knoppen"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("knop_rood")
+theme_override_styles/hover = SubResource("knop_rood")
+theme_override_styles/pressed = SubResource("knop_rood")
+theme_override_styles/focus = SubResource("knop_focus")
+text = "Spelen in 2D"
+
+[node name="Spelen3D" type="Button" parent="Midden/Doos/Lijst/Knoppen"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("knop_groen")
+theme_override_styles/hover = SubResource("knop_groen")
+theme_override_styles/pressed = SubResource("knop_groen")
+theme_override_styles/focus = SubResource("knop_focus")
+text = "Spelen in 3D"
+
+[node name="WisselUitleg" type="Label" parent="Midden/Doos/Lijst"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 0.8)
+theme_override_font_sizes/font_size = 14
+text = "Tijdens het spelen wissel je met de V-toets."
+horizontal_alignment = 1
+
+[node name="Opslag" type="HBoxContainer" parent="Midden/Doos/Lijst"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="OpslagUitleg" type="Label" parent="Midden/Doos/Lijst"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 0.85)
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 1
+
+[node name="Besturing" type="Label" parent="Midden/Doos/Lijst"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 0.8)
+theme_override_font_sizes/font_size = 15
+text = "Pijltjes of WASD: gas, rem en sturen · Spatie: turbo/rennen
+E: uitstappen, instappen, stelen of iets doen · F/Q: gadget
+R: beroven · B: omkleden · C: personage · T: radio · H: toeter
+K: kaart · G: RC-vliegtuig · P: telefoon · M: muziek
+V: 2D/3D · Esc: opslaan en naar het menu"
+horizontal_alignment = 1

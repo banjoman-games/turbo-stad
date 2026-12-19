@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/spel.gd" id="2_spel"]
+[ext_resource type="Script" path="res://scripts/kaart_2d.gd" id="3_kaart"]
+[ext_resource type="Script" path="res://scripts/verkeer_2d.gd" id="4_verkeer"]
+[ext_resource type="Script" path="res://scripts/wereld_3d.gd" id="5_wereld3d"]
+[ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="6_hud"]
+[ext_resource type="PackedScene" path="res://scenes/menu.tscn" id="7_menu"]
+
+[node name="Main" type="Node"]
+process_mode = 3
+script = ExtResource("1_main")
+
+[node name="Spel" type="Node" parent="."]
+process_mode = 1
+script = ExtResource("2_spel")
+
+[node name="Wereld2D" type="Node2D" parent="."]
+process_mode = 1
+
+[node name="Kaart2D" type="Node2D" parent="Wereld2D" node_paths=PackedStringArray("spel")]
+script = ExtResource("3_kaart")
+spel = NodePath("../../Spel")
+
+[node name="Verkeer2D" type="Node2D" parent="Wereld2D" node_paths=PackedStringArray("spel", "camera")]
+script = ExtResource("4_verkeer")
+spel = NodePath("../../Spel")
+camera = NodePath("../Camera2D")
+
+[node name="Camera2D" type="Camera2D" parent="Wereld2D"]
+position = Vector2(84, 672)
+
+[node name="Wereld3D" type="Node3D" parent="." node_paths=PackedStringArray("spel")]
+process_mode = 1
+script = ExtResource("5_wereld3d")
+spel = NodePath("../Spel")
+
+[node name="HUD" parent="." node_paths=PackedStringArray("spel") instance=ExtResource("6_hud")]
+spel = NodePath("../Spel")
+
+
+[node name="Menu" parent="." instance=ExtResource("7_menu")]

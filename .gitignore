@@ -1,0 +1,29 @@
+# Godot 4: cache en geïmporteerde bestanden (maakt de editor zelf opnieuw aan)
+.godot/
+/android/
+
+# Geëxporteerde spellen (die zet je op GitHub onder "Releases", niet in de code)
+/build/
+/export/
+*.x86_64
+*.exe
+*.pck
+*.zip
+*.apk
+*.dmg
+
+# Mono/C# (voor het geval dat ooit gebruikt wordt)
+.mono/
+data_*/
+mono_crash.*.json
+
+# Persoonlijke Claude Code-instellingen
+.claude/settings.local.json
+
+# Systeem- en editorbestanden
+.DS_Store
+Thumbs.db
+*~
+*.swp
+.vscode/
+.idea/
