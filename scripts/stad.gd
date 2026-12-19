@@ -30,13 +30,14 @@ const LUCHTHAVEN := Rect2i(106, 2, 24, 38)   ## grote luchthaven rechtsboven
 const BASIS := Rect2i(106, 50, 24, 38)       ## militair vliegveld rechtsonder
 const LH_BAAN := Rect2i(123, 4, 4, 34)       ## landingsbaan van de luchthaven
 const BASIS_BAAN := Rect2i(124, 52, 4, 34)   ## landingsbaan van de basis
+const FASTFOOD_BLOK := Vector2i(11, 5)       ## bouwblok met het fastfoodrestaurant Turbo Burger
 
 ## Een straaljager is een vliegtuig met precies deze kleur (zo gaat hij vanzelf mee
 ## bij instappen, uitstappen en opslaan). Weergaven tekenen hem dan als straaljager.
 const JET_KLEUR := Color("#5b6573")
 
 ## Soorten tegels
-enum { WEG = 0, STOEP = 1, GEBOUW = 2, PARK = 3, WATER = 4, VLIEGVELD = 5, CIRCUIT = 6, MUUR = 9 }
+enum { WEG = 0, STOEP = 1, GEBOUW = 2, PARK = 3, WATER = 4, VLIEGVELD = 5, CIRCUIT = 6, HEK = 7, MUUR = 9 }
 
 const BLOK_KLEUREN := ["#c95b4a", "#4a7fc9", "#d9a441", "#7a6bc4", "#5aa58a", "#c7c2b8", "#e07a5f", "#3d5a80"]
 
@@ -181,7 +182,10 @@ func _maak_oost() -> void:
 				continue
 			var px := x0 * T
 			var py := y0 * T
-			if bx <= 12 and by <= 4:
+			if Vector2i(bx, by) == FASTFOOD_BLOK:
+				extra.append({"rect": Rect2(px + 8, py + 8, s - 16, s - 16), "h": 50, "kleur": Color("#e8412c"),
+					"soort": "fastfood", "zaad": 0.5, "dak": Color("#ffd23f")})
+			elif bx <= 12 and by <= 4:
 				# Wolkenkrabbers: één hoge toren of twee slanke torens
 				if r.randf() < 0.55:
 					var h := r.randf_range(300, 560)
@@ -210,6 +214,13 @@ func _maak_oost() -> void:
 	for k in 4:
 		_gebouw_op(Rect2i(107, 53 + k * 8, 4, 4), 62, Color("#6b7a5a"), "hangar", Color("#56634a"))
 	_gebouw_op(Rect2i(108, 85, 2, 2), 120, Color("#9ca38f"), "verkeerstoren", Color("#7dff8a"))
+	# Hekken rondom beide vliegvelden (op de buitenste rij tegels)
+	for gebied in [LUCHTHAVEN, BASIS]:
+		for y in range(gebied.position.y, gebied.end.y):
+			for x in range(gebied.position.x, gebied.end.x):
+				var rand: bool = x == gebied.position.x or x == gebied.end.x - 1 or y == gebied.position.y or y == gebied.end.y - 1
+				if rand and tiles[y * NX + x] == VLIEGVELD:
+					tiles[y * NX + x] = HEK
 
 
 ## Een gebouw op vliegveldgrond: de tegels worden weer vast.
@@ -257,8 +268,9 @@ func is_weg(x: int, y: int) -> bool:
 	return x >= 0 and y >= 0 and x < NX and y < NY and tiles[y * NX + x] == WEG
 
 
+## Vast voor auto's, politie en vliegtuigen. Een hek is niet vast voor jou te voet: daar klim je overheen.
 static func is_vast(t: int) -> bool:
-	return t == GEBOUW or t == MUUR
+	return t == GEBOUW or t == MUUR or t == HEK
 
 
 ## Ligt er een zebrapad op deze tegel?

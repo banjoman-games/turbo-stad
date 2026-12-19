@@ -97,9 +97,10 @@ func _process(_delta: float) -> void:
 	bust.value = spel.bust
 	# Opdracht: taxi, race en missie gaan voor de bezorgopdracht
 	var o: Array = spel.opdracht_tekst()
-	opdracht.visible = spel.kamer == ""
 	var kleur: Color = o[1] if o[0] != "" else Color.WHITE
 	opdracht.text = o[0] if o[0] != "" else _bericht
+	# Geen tekst? Dan ook geen leeg vakje
+	opdracht.visible = spel.kamer == "" and opdracht.text.strip_edges() != ""
 	if kleur != _opdracht_kleur:
 		# Alleen aanpassen als de kleur echt verandert: een thema-kleur zetten is duur
 		_opdracht_kleur = kleur

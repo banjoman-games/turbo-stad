@@ -519,7 +519,7 @@ func _bouw_kaart() -> void:
 	_tekst("Klik op de kaart om een bestemming te kiezen.", Color.WHITE, 15)
 	if _kaart_tex == null:
 		var kleuren := {Stad.WEG: Color("#59606b"), Stad.STOEP: Color("#9a958a"), Stad.GEBOUW: Color("#2b3a4c"),
-			Stad.PARK: Color("#5fb35a"), Stad.VLIEGVELD: Color("#7a8088"), Stad.CIRCUIT: Color("#4f9a4a")}
+			Stad.PARK: Color("#5fb35a"), Stad.VLIEGVELD: Color("#7a8088"), Stad.CIRCUIT: Color("#4f9a4a"), Stad.HEK: Color("#d1d5db")}
 		var img := Image.create_empty(Stad.NX, Stad.NY, false, Image.FORMAT_RGB8)
 		for y in Stad.NY:
 			for x in Stad.NX:
@@ -558,7 +558,7 @@ func _teken_kaart() -> void:
 	c.draw_texture_rect(_kaart_tex, Rect2(Vector2.ZERO, s), false)
 	var plekken := [[Spel.THUIS, "#7dff8a", "Thuis"], [Spel.WINKEL, "#ffd23f", "Winkel"], [Spel.ZIEKENHUIS, "#ff4d5e", "Ziekenhuis"],
 		[Spel.GARAGE, "#5df2ff", "Garage"], [Spel.DEPOT, "#ff8a1f", "Depot"], [Spel.VILLA, "#c77dff", "Villa"],
-		[Spel.BANK, "#7dff8a", "Bank"], [Spel.GYM, "#ff9f1c", "Gym"], [Spel.RCSHOP, "#5df2ff", "RC"], [Spel.RACE_START, "#ff8a1f", "Circuit"],
+		[Spel.BANK, "#7dff8a", "Bank"], [Spel.GYM, "#ff9f1c", "Gym"], [Spel.FASTFOOD, "#ffd23f", "Burger"], [Spel.RCSHOP, "#5df2ff", "RC"], [Spel.RACE_START, "#ff8a1f", "Circuit"],
 		[Spel.HANGAR, "#ffffff", "Vliegveld"], [Spel.GEVANGENIS_DEUR, "#9ca3af", "Gevangenis"]]
 	var font := ThemeDB.fallback_font
 	for st in spel.stations:

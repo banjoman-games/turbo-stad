@@ -23,20 +23,20 @@ const NY := Stad.NY
 
 ## Soorten auto's: lengte, breedte, snelheidsfactor en topsnelheidsfactor
 const AUTO_TYPES := {
-	"sedan": {"L": 34, "W": 18, "sp": 1.0, "max": 1.0},
-	"sport": {"L": 35, "W": 17, "sp": 1.35, "max": 1.3},
-	"taxi": {"L": 34, "W": 18, "sp": 1.05, "max": 1.0},
-	"van": {"L": 40, "W": 20, "sp": 0.9, "max": 0.9},
-	"truck": {"L": 48, "W": 22, "sp": 0.72, "max": 0.75},
-	"bus": {"L": 58, "W": 22, "sp": 0.7, "max": 0.7},
+	"sedan": {"L": 42, "W": 22, "sp": 1.0, "max": 1.0},
+	"sport": {"L": 44, "W": 21, "sp": 1.35, "max": 1.3},
+	"taxi": {"L": 42, "W": 22, "sp": 1.05, "max": 1.0},
+	"van": {"L": 50, "W": 25, "sp": 0.9, "max": 0.9},
+	"truck": {"L": 60, "W": 27, "sp": 0.72, "max": 0.75},
+	"bus": {"L": 72, "W": 27, "sp": 0.7, "max": 0.7},
 }
 const AUTO_KLEUREN := ["#2f80ed", "#27ae60", "#f2c94c", "#9b51e0", "#f2994a", "#eeeeee", "#56ccf2", "#333a44"]
 const SPELER_KLEUR := Color("#e8412c")
 const RICHTING := {"d": Vector2i(0, 1), "u": Vector2i(0, -1), "l": Vector2i(-1, 0), "r": Vector2i(1, 0)}
 ## Punten rond de auto waarmee we kijken of hij ergens tegenaan botst
 const BOTS_PUNTEN := [
-	Vector2(12, 0), Vector2(-12, 0), Vector2(0, 12), Vector2(0, -12),
-	Vector2(9, 9), Vector2(-9, 9), Vector2(9, -9), Vector2(-9, -9),
+	Vector2(14, 0), Vector2(-14, 0), Vector2(0, 14), Vector2(0, -14),
+	Vector2(10.5, 10.5), Vector2(-10.5, 10.5), Vector2(10.5, -10.5), Vector2(-10.5, -10.5),
 ]
 ## Belangrijke plekken (voor de minikaart en latere stappen)
 const DEPOT := Vector2(17 * T + T / 2.0, 5 * T + T / 2.0)
@@ -66,7 +66,7 @@ class Auto:
 	var v := 0.0         ## huidige snelheid
 	var kleur := Color.WHITE
 	var type := "sedan"
-	var half_l := 17.0   ## halve lengte
+	var half_l := 21.0   ## halve lengte
 	var wacht := 0
 	var spook := 0
 	var vlucht := false     ## vlucht na een ongeluk (rijdt harder, remt niet)
@@ -207,6 +207,7 @@ var _over := false             ## GEPAKT! of K.O. staat in beeld
 var soort := "auto"            ## waar zit je in: auto, heli of vliegtuig
 var hoogte := 0.0              ## 0 = op de grond, 1 = hoog in de lucht
 var vlieg_snelheid := 0.0
+var klimt := false   ## klim je nu over een hek?
 var parachute := -1.0          ## hoogte aan je parachute, of -1 als je er niet aan hangt
 var op_dak := false
 var vervoerd := false          ## je zit in het politiebusje of een bootje (je stuurt niet zelf)
@@ -431,6 +432,15 @@ func _rijd_speler() -> void:
 
 ## Kan de auto op deze plek staan zonder in een gebouw te zitten?
 ## Met r = 0.5 kijken we half zo ver: zo groot ben je te voet.
+## Te voet: alleen gebouwen en muren houden je tegen (over hekken kun je klimmen).
+func _vrij_te_voet(p: Vector2) -> bool:
+	for o in BOTS_PUNTEN:
+		var t := stad.tegel_op(p + o * 0.5)
+		if t == Stad.GEBOUW or t == Stad.MUUR:
+			return false
+	return true
+
+
 func _vrij(p: Vector2, r := 1.0) -> bool:
 	for o in BOTS_PUNTEN:
 		if Stad.is_vast(stad.tegel_op(p + o * r)):
@@ -465,10 +475,14 @@ func _loop() -> void:
 	turbo = maxf(0, turbo - 0.006) if rennen and beweegt else minf(1, turbo + 0.003)
 	if beweegt:
 		loop_fase += sp
+	# Over een hek klimmen gaat langzaam
+	klimt = stad.tegel_op(pos) == Stad.HEK
+	if klimt:
+		sp *= 0.35
 	snelheid = richting * sp
-	if _vrij(pos + Vector2(snelheid.x, 0), 0.5):
+	if _vrij_te_voet(pos + Vector2(snelheid.x, 0)):
 		pos.x += snelheid.x
-	if _vrij(pos + Vector2(0, snelheid.y), 0.5):
+	if _vrij_te_voet(pos + Vector2(0, snelheid.y)):
 		pos.y += snelheid.y
 
 	# Aangereden worden doet pijn!

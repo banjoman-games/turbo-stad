@@ -200,6 +200,7 @@ const HOOGTES := {
 	"rcshop 0": [24, 46, 46],                # toonbank, vitrines
 	"bank 0": [30, 56],                      # loketten, kluis
 	"bank 1": [30, 30],                      # rekken met goud
+	"fastfood 0": [26, 40, 8, 14, 14, 14, 14],  # toonbank, ijsmachine, ballenbak, vier tafels
 }
 
 

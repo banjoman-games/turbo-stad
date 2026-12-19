@@ -239,7 +239,7 @@ func _bewakers_tik() -> void:
 				var richting: Vector2 = (mik - g.pos).normalized()
 				ballonnen.append({"pos": g.pos + richting * 14, "vel": richting * 9.0, "t": 75, "vijand": true})
 		var stap: Vector2 = doel - g.pos
-		if stap.length() > 2 and basis_binnen.grow(T).has_point(g.pos + stap.limit_length(1.8)):
+		if stap.length() > 2 and basis_binnen.grow(-T * 1.2).has_point(g.pos + stap.limit_length(1.8)):
 			g.pos += stap.limit_length(1.8)
 			g.loop += 1.8
 			if _alarm == 0:

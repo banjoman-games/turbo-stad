@@ -16,7 +16,8 @@ const NY := Stad.NY
 const PX := 16  ## pixels per tegel in de grondtextuur
 
 ## Hoogte van de carrosserie per autotype (in pixels)
-const AUTO_HOOGTE := {"sedan": 9, "sport": 7, "taxi": 9, "van": 15, "truck": 13, "bus": 22}
+const AUTO_HOOGTE := {"sedan": 11, "sport": 9, "taxi": 11, "van": 19, "truck": 16, "bus": 27}
+const POP_SCHAAL := 0.75   ## poppetjes buiten zijn kleiner dan binnen (binnen_3d gebruikt 1.0)
 
 ## Shader voor de muren van gebouwen: tekent de ramen er zelf op, dus geen extra blokjes.
 ## UV telt in "ramen": (2.5, 1.0) is het midden van het 3e raam op de 2e verdieping.
@@ -515,7 +516,7 @@ func _werk_speler_bij() -> void:
 		var sl := "%s %s %s" % [o.shirt, o.pants, o.hair]
 		if sl != _poppetje_sleutel:
 			_poppetje_sleutel = sl
-			_poppetje.mesh = _poppetje_mesh(Color(o.shirt), Color(o.pants), Color(o.hair))
+			_poppetje.mesh = _poppetje_mesh(Color(o.shirt), Color(o.pants), Color(o.hair), 0, POP_SCHAAL)
 		_zet_op(_poppetje, spel.pos, spel.hoek)
 		# een klein huppeltje tijdens het lopen
 		_poppetje.position.y += absf(sin(spel.loop_fase * 0.25)) * 1.5 * S
@@ -523,6 +524,8 @@ func _werk_speler_bij() -> void:
 			_poppetje.position.y = spel.parachute * 160 * S
 		elif spel.op_dak:
 			_poppetje.position.y = 120 * S
+		elif spel.klimt:
+			_poppetje.position.y = 26 * S  # boven op het hek
 		return
 	if not _speler_model.visible:
 		return
@@ -743,6 +746,14 @@ func _maak_oost(st: SurfaceTool, gevels: SurfaceTool, bomen: SurfaceTool) -> voi
 				var bh := 34.0 + zaad * 16
 				_voeg_toe(bomen, stam, Color("#7a5230"), Transform3D(Basis(), Vector3(bp.x, 7, bp.y) * S))
 				_voeg_toe(bomen, kroon, Color("#3f9b4f"), Transform3D(Basis.from_scale(Vector3(13, bh, 13)), Vector3(bp.x, 12 + bh / 2, bp.y) * S))
+			"fastfood":
+				_gebouw(gevels, Vector3(r.size.x, h, r.size.y), kleur, Vector3(m.x, h / 2, m.y), 0.77)
+				_doos(st, Vector3(r.size.x + 10, 8, r.size.y + 10), e.dak, Vector3(m.x, h + 2, m.y))      # gele dakrand
+				_doos(st, Vector3(r.size.x * 0.6, 4, 14), Color("#ffd23f"), Vector3(m.x, h * 0.75, r.position.y - 6))  # luifel boven de deur
+				_doos(st, Vector3(6, 150, 6), Color("#9aa1ab"), Vector3(r.position.x + 20, 75, r.position.y - 12))     # paal
+				_voeg_toe(st, _cilinder_arrays(26, 26, 8, 16), Color("#d9a441"), Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(r.position.x + 20, 160, r.position.y - 12) * S))
+				_voeg_toe(st, _cilinder_arrays(27, 27, 5, 16), Color("#7a3b2b"), Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(r.position.x + 20, 160, r.position.y - 6) * S))
+				_bord("TURBO BURGER", Color("#e8412c"), Vector3(m.x, h + 40, m.y))
 			"terminal":
 				_gebouw(gevels, Vector3(r.size.x, h, r.size.y), kleur, Vector3(m.x, h / 2, m.y), 0.21)
 				_doos(st, Vector3(r.size.x + 16, 5, r.size.y + 8), Color("#9aa1ab"), Vector3(m.x, h + 2, m.y))
@@ -756,8 +767,40 @@ func _maak_oost(st: SurfaceTool, gevels: SurfaceTool, bomen: SurfaceTool) -> voi
 				_doos(st, Vector3(r.size.x, muur, r.size.y), kleur, Vector3(m.x, muur / 2, m.y))
 				_boog_dak(st, r, muur, r.size.y / 2, e.dak)
 				_doos(st, Vector3(2, muur * 0.9 + r.size.y * 0.3, r.size.y * 0.7), Color("#3a4230"), Vector3(r.end.x + 1, (muur * 0.9 + r.size.y * 0.3) / 2, m.y))  # grote deur
+	_maak_hekken(st)
 	var basis := Rect2(Stad.BASIS.position * T, Stad.BASIS.size * T)
 	_bord("LUCHTMACHTBASIS", Color("#3a5a2a"), Vector3(basis.position.x + 9 * T, 120, basis.position.y + 2 * T))
+
+
+## Hekken: palen, twee leuningen, gaas (dunne latjes) en prikkeldraad bovenop, midden over elke hek-tegel.
+func _maak_hekken(st: SurfaceTool) -> void:
+	var stad := spel.stad
+	var grijs := Color("#9aa1ab")
+	var gaas := Color("#c3c8ce")
+	for y in Stad.NY:
+		for x in Stad.NX:
+			if stad.tegel(x, y) != Stad.HEK:
+				continue
+			var m := Vector2((x + 0.5) * T, (y + 0.5) * T)
+			for richting: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
+				var buur1 := stad.tegel(x + int(richting.x), y + int(richting.y)) == Stad.HEK
+				var buur2 := stad.tegel(x - int(richting.x), y - int(richting.y)) == Stad.HEK
+				if not (buur1 or buur2):
+					continue
+				var van := -T / 2.0 if buur2 else 0.0
+				var tot := T / 2.0 if buur1 else 0.0
+				var lengte := tot - van
+				var mid := m + richting * (van + tot) / 2
+				var maat := func(l: float, h: float, d: float) -> Vector3: return Vector3(l, h, d) if richting.x != 0 else Vector3(d, h, l)
+				_doos(st, maat.call(lengte, 2, 2), grijs, Vector3(mid.x, 40, mid.y))   # leuning boven
+				_doos(st, maat.call(lengte, 2, 2), grijs, Vector3(mid.x, 4, mid.y))    # leuning onder
+				_doos(st, maat.call(lengte, 1, 1), Color("#6b7280"), Vector3(mid.x, 46, mid.y))  # prikkeldraad
+				var k := van + 7.0
+				while k < tot:
+					var p := m + richting * k
+					_doos(st, maat.call(0.8, 36, 0.8), gaas, Vector3(p.x, 22, p.y))  # gaas
+					k += 7.0
+			_doos(st, Vector3(3, 48, 3), grijs, Vector3(m.x, 24, m.y))  # paal
 
 
 ## Een zadeldak: twee schuine vlakken met de nok langs x, en twee driehoekige puntgevels.
@@ -971,7 +1014,7 @@ func _maak_grond() -> void:
 	var img := Image.create_empty(NX * PX, NY * PX, false, Image.FORMAT_RGB8)
 	var kleuren := {
 		Stad.WEG: Color("#3b4048"), Stad.STOEP: Color("#b9b4a8"), Stad.GEBOUW: Color("#8a8f98"),
-		Stad.PARK: Color("#5fb35a"), Stad.VLIEGVELD: Color("#4a4f57"), Stad.CIRCUIT: Color("#4f9a4a"),
+		Stad.PARK: Color("#5fb35a"), Stad.VLIEGVELD: Color("#4a4f57"), Stad.CIRCUIT: Color("#4f9a4a"), Stad.HEK: Color("#5a9a50"),
 	}
 	var streep := Color("#e8e4d0")
 	for ty in NY:
@@ -1139,7 +1182,7 @@ func _maak_voertuigen() -> void:
 	_speler_model = MeshInstance3D.new()
 	add_child(_speler_model)
 	_poppetje = MeshInstance3D.new()
-	_poppetje.mesh = _poppetje_mesh(Color("#e8412c"), Color("#2b2b3a"), Color("#5a3a1a"))
+	_poppetje.mesh = _poppetje_mesh(Color("#e8412c"), Color("#2b2b3a"), Color("#5a3a1a"), 0, POP_SCHAAL)
 	_poppetje.material_override = _kleur_mat
 	add_child(_poppetje)
 
@@ -1261,7 +1304,7 @@ func _voeg_bundel_toe(mesh: ArrayMesh, l: float, w: float) -> void:
 ## Een poppetje van blokjes (ongeveer 1,9 meter lang). Het kijkt langs +x.
 ## deel: 0 = alles, 1 = alleen het shirt (in het wit), 2 = alles behalve het shirt.
 ## Met deel 1 en 2 kunnen we voetgangers elk een eigen shirtkleur geven.
-func _poppetje_mesh(shirt: Color, broek: Color, haar: Color, deel := 0) -> Mesh:
+func _poppetje_mesh(shirt: Color, broek: Color, haar: Color, deel := 0, schaal := 1.0) -> Mesh:
 	var huid := Color("#f1c27d")
 	var oog := Color("#1d0f05")
 	var stukken := [  # [maat, kleur, plek, is_shirt]
@@ -1281,15 +1324,15 @@ func _poppetje_mesh(shirt: Color, broek: Color, haar: Color, deel := 0) -> Mesh:
 	for stuk in stukken:
 		var is_shirt: bool = stuk[3]
 		if deel == 1 and is_shirt:
-			_doos(st, stuk[0], Color.WHITE, stuk[2])
+			_doos(st, stuk[0] * schaal, Color.WHITE, stuk[2] * schaal)
 		elif deel == 0 or (deel == 2 and not is_shirt):
-			_doos(st, stuk[0], stuk[1], stuk[2])
+			_doos(st, stuk[0] * schaal, stuk[1], stuk[2] * schaal)
 	return _commit(st)
 
 
 func _maak_voetgangers() -> void:
-	_ped_shirts = _ped_multimesh(_poppetje_mesh(Color.WHITE, Color("#2b2b3a"), Color("#3a2a1a"), 1), true)
-	_ped_rest = _ped_multimesh(_poppetje_mesh(Color.WHITE, Color("#2b2b3a"), Color("#3a2a1a"), 2), false)
+	_ped_shirts = _ped_multimesh(_poppetje_mesh(Color.WHITE, Color("#2b2b3a"), Color("#3a2a1a"), 1, POP_SCHAAL), true)
+	_ped_rest = _ped_multimesh(_poppetje_mesh(Color.WHITE, Color("#2b2b3a"), Color("#3a2a1a"), 2, POP_SCHAAL), false)
 	# Een paar zwevende tekstlabels die we steeds opnieuw gebruiken
 	for i in 10:
 		var label := Label3D.new()
@@ -1324,7 +1367,7 @@ func _werk_voetgangers_bij() -> void:
 	var rest := _ped_rest.multimesh
 	shirts.visible_instance_count = n
 	rest.visible_instance_count = n
-	var klein := Basis.from_scale(Vector3.ONE * 0.8)  # voetgangers zijn iets kleiner dan jij
+	var klein := Basis.from_scale(Vector3.ONE * 0.92)  # voetgangers zijn iets kleiner dan jij
 	for i in n:
 		var p := peds[i]
 		var plek := naar_3d(Vector2(p.x, p.y))
@@ -1507,7 +1550,8 @@ func _vliegtuig_mesh(kleur: Color, politie: bool) -> Mesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	if kleur == Stad.JET_KLEUR:
 		_straaljager(st)
-		_auto_meshes[sleutel] = _commit(st)
+		_landingsgestel(st, 24, -8, 6, 2.5)
+		_auto_meshes[sleutel] = _schaal_mesh(_commit(st), 1.5, 7.5)
 		return _auto_meshes[sleutel]
 	var romp := Color("#f4f6fb") if politie else kleur
 	_doos(st, Vector3(56, 9, 10), romp, Vector3(0, 6, 0))
@@ -1515,9 +1559,38 @@ func _vliegtuig_mesh(kleur: Color, politie: bool) -> Mesh:
 	_doos(st, Vector3(8, 10, 3), kleur if not politie else Color("#1f3f8f"), Vector3(-24, 13, 0))
 	_doos(st, Vector3(8, 2, 20), kleur if not politie else Color("#1f3f8f"), Vector3(-24, 8, 0))
 	_doos(st, Vector3(8, 5, 8), Color("#1b2a3a"), Vector3(14, 11, 0))
-	var mesh := _commit(st)
+	_landingsgestel(st, 18, 2, 9, 1.5)
+	var mesh := _schaal_mesh(_commit(st), 1.6, 7.5)
 	_auto_meshes[sleutel] = mesh
 	return mesh
+
+
+## Landingsgestel: een neuswiel op x = `neus` en twee hoofdwielen op x = `hoofd`, z = ±`breed`.
+## `onder` = onderkant van de romp. Het vliegtuig wordt daarna opgetild (zie _schaal_mesh).
+func _landingsgestel(st: SurfaceTool, neus: float, hoofd: float, breed: float, onder: float) -> void:
+	var grijs := Color("#9aa1ab")
+	var band := Color("#1d1d26")
+	var wiel := _cilinder_arrays(2.4, 2.4, 2.2, 8)
+	var draai := Basis(Vector3.RIGHT, PI / 2)  # cilinder op zijn kant: as langs z
+	var grond := -7.5 + 2.4  # midden van een wiel (de romp gaat 7,5 omhoog)
+	for p in [Vector3(neus, 0, 0), Vector3(hoofd, 0, breed), Vector3(hoofd, 0, -breed)]:
+		var lengte := onder - grond
+		_doos(st, Vector3(1.4, lengte, 1.4), grijs, Vector3(p.x, grond + lengte / 2, p.z))
+		_voeg_toe(st, wiel, band, Transform3D(draai, Vector3(p.x, grond, p.z + 1.2) * S))
+		_voeg_toe(st, wiel, band, Transform3D(draai, Vector3(p.x, grond, p.z - 1.2) * S))
+
+
+## Maakt een vliegtuigmodel groter en tilt het op (zodat het op zijn wielen staat).
+func _schaal_mesh(mesh: ArrayMesh, factor: float, optillen: float) -> ArrayMesh:
+	var arrays := mesh.surface_get_arrays(0)
+	var punten: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for i in punten.size():
+		punten[i] = (punten[i] + Vector3(0, optillen * S, 0)) * factor
+	arrays[Mesh.ARRAY_VERTEX] = punten
+	var nieuw := ArrayMesh.new()
+	nieuw.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	nieuw.surface_set_material(0, _kleur_mat)
+	return nieuw
 
 
 ## Straaljager: slanke romp met puntige neus, deltavleugels, twee schuine staartvinnen.
@@ -1633,7 +1706,7 @@ func _werk_extra_bij() -> void:
 		_zet("valvliegtuig", m, Vector2(f.x, f.y), f.a, maxf(0, f.hoogte) * 160)
 	if spel.rc != null:
 		var mi := _zet("rc", _vliegtuig_mesh(Color(Spel.RCM[spel.rc.m].c), false), Vector2(spel.rc.x, spel.rc.y), spel.rc.a, 70)
-		mi.scale = Vector3.ONE * 0.4
+		mi.scale = Vector3.ONE * 0.25
 	if spel.te_voet and spel.parachute >= 0:
 		_zet("parachute", _blok_mesh("parachute", [[Vector3(60, 6, 50), Color("#e8412c"), Vector3(0, 50, 0)], [Vector3(30, 8, 50), Color.WHITE, Vector3(0, 55, 0)]]), spel.pos, spel.hoek, spel.parachute * 160)
 	if spel.haai != null:
@@ -1660,7 +1733,7 @@ func _werk_extra_bij() -> void:
 func _poppetje_mesh_kort(o: Dictionary) -> Mesh:
 	var sleutel := "pop %s %s %s" % [o.shirt, o.pants, o.hair]
 	if not _auto_meshes.has(sleutel):
-		_auto_meshes[sleutel] = _poppetje_mesh(Color(o.shirt), Color(o.pants), Color(o.hair))
+		_auto_meshes[sleutel] = _poppetje_mesh(Color(o.shirt), Color(o.pants), Color(o.hair), 0, POP_SCHAAL)
 	return _auto_meshes[sleutel]
 
 
@@ -1813,7 +1886,7 @@ func _werk_lucht_bij(uur: float, dk: float) -> void:
 ## Schijven bij de belangrijke deuren, zodat je ze in 3D ook ziet.
 func _maak_schijven() -> void:
 	var plekken := [[Spel.THUIS, "#7dff8a"], [Spel.ZIEKENHUIS, "#ff4d5e"], [Spel.GARAGE, "#5df2ff"],
-		[Spel.GYM, "#ff9f1c"], [Spel.MISSIEBORD, "#c77dff"], [Spel.HANGAR, "#ffd23f"], [Spel.RACE_START, "#ff8a1f"],
+		[Spel.GYM, "#ff9f1c"], [Spel.FASTFOOD, "#ffd23f"], [Spel.MISSIEBORD, "#c77dff"], [Spel.HANGAR, "#ffd23f"], [Spel.RACE_START, "#ff8a1f"],
 		[Spel.RCSHOP, "#5df2ff"], [Spel.HELIWINKEL, "#ffd23f"], [Spel.BANK, "#14532d"], [Spel.VILLA, "#ffd23f"],
 		[Spel.RHUIS, "#ff8a1f"], [Spel.BRIEVENBUS, "#e11d48"]]
 	for st in spel.stations:

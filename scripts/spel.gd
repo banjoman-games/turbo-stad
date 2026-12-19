@@ -201,6 +201,8 @@ func _check_deuren() -> void:
 		ga_binnen("rcshop")
 	if _deur("gym", GYM, 30, 60):
 		ga_binnen("gym")
+	if _deur("fastfood", FASTFOOD, 30, 60):
+		ga_binnen("fastfood")
 	if _deur("hangar", HANGAR, 30, 60):
 		koop_vliegtuig()
 	for i in INBRAAK_HUIZEN.size():
@@ -240,6 +242,9 @@ func _werk_hint_bij() -> void:
 	if te_voet:
 		if op_dak:
 			hint = "Op het dak · E: brandtrap"
+			return
+		if klimt:
+			hint = "Je klimt over het hek..."
 			return
 		if parachute >= 0 or rc != null or trein_rit != null:
 			return

@@ -212,6 +212,27 @@ func _teken_grond(ci: CanvasItem, sx: int, sy: int) -> void:
 					_teken_asfalt(ci, x, y)
 				Stad.CIRCUIT:
 					ci.draw_rect(r, KLEUR_CIRCUIT)
+				Stad.HEK:
+					ci.draw_rect(r, KLEUR_PARK.darkened(0.1))
+					_teken_hek(ci, x, y)
+
+
+## Een hek van bovenaf: twee lijnen (gaas) met paaltjes, langs de buur-hekken.
+func _teken_hek(ci: CanvasItem, x: int, y: int) -> void:
+	var stad := spel.stad
+	var m := Vector2((x + 0.5) * T, (y + 0.5) * T)
+	for richting: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
+		var buur1 := stad.tegel(x + int(richting.x), y + int(richting.y)) == Stad.HEK
+		var buur2 := stad.tegel(x - int(richting.x), y - int(richting.y)) == Stad.HEK
+		if not (buur1 or buur2):
+			continue
+		var a := m - richting * (T / 2.0 if buur2 else 0.0)
+		var b := m + richting * (T / 2.0 if buur1 else 0.0)
+		var opzij := Vector2(-richting.y, richting.x) * 2
+		ci.draw_line(a + opzij + Vector2(2, 3), b + opzij + Vector2(2, 3), Color(0, 0, 0, 0.2), 3)
+		ci.draw_line(a + opzij, b + opzij, Color("#c3c8ce"), 2)
+		ci.draw_line(a - opzij, b - opzij, Color("#9aa1ab"), 2)
+	ci.draw_rect(Rect2(m - Vector2(4, 4), Vector2(8, 8)), Color("#6b7280"))
 
 
 ## Asfalt: wat lichtere en donkere spikkels, af en toe een putdeksel.
@@ -440,6 +461,15 @@ func _teken_oost_gebouw(ci: CanvasItem, e: Dictionary) -> void:
 					var p := dak.position + Vector2(12 + k * dak.size.x * 0.28, 14 + fmod(e.zaad * 7.0 + k * 0.37, 1.0) * (dak.size.y - 40))
 					ci.draw_rect(Rect2(p, Vector2(22, 16)), Color("#9aa1ab"))
 					ci.draw_rect(Rect2(p, Vector2(22, 16)), Color("#5b6470"), false, 1)
+		"fastfood":
+			ci.draw_rect(r, kleur)
+			ci.draw_rect(r.grow(-10), kleur.darkened(0.15))
+			ci.draw_rect(Rect2(r.position, Vector2(r.size.x, 10)), e.dak)
+			ci.draw_rect(r, kleur.darkened(0.5), false, 3)
+			ci.draw_circle(r.get_center() + Vector2(0, -24), 30, Color("#d9a441"))  # burger op het dak
+			ci.draw_rect(Rect2(r.get_center() + Vector2(-30, -28), Vector2(60, 7)), Color("#7a3b2b"))
+			ci.draw_rect(Rect2(r.get_center() + Vector2(-30, -21), Vector2(60, 4)), Color("#4fae55"))
+			_tekst(ci, Vector2(r.position.x, r.get_center().y + 40), r.size.x, "TURBO BURGER", 22, Color("#ffd23f"))
 		"terminal":
 			ci.draw_rect(r, Color("#d9dee3"))
 			for y in range(int(r.position.y) + 20, int(r.end.y) - 20, 60):

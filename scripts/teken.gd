@@ -52,7 +52,7 @@ static func ster(ci: CanvasItem, midden: Vector2, straal: float, kleur: Color) -
 
 ## Een poppetje van bovenaf, met kleding uit een outfit-Dictionary.
 static func poppetje(ci: CanvasItem, p: Vector2, hoek: float, loop: float, o: Dictionary, helm := false, vest := false, groot := false) -> void:
-	var k := 1.2 if groot else 1.0
+	var k := 1.2 if groot else 0.85  # buiten iets kleiner (naast de grote auto's), binnen groter
 	var zwaai := sin(loop * 0.25) * 4
 	ci.draw_set_transform(p, hoek, Vector2(k, k))
 	ci.draw_circle(Vector2(2, 3), 10, Color(0, 0, 0, 0.3))
@@ -79,7 +79,7 @@ static func poppetje(ci: CanvasItem, p: Vector2, hoek: float, loop: float, o: Di
 	ci.draw_set_transform(Vector2.ZERO, 0)
 
 
-static func vliegtuig(ci: CanvasItem, p: Vector2, hoek: float, kleur: Color, hoogte: float, politie := false, schaal := 1.0) -> void:
+static func vliegtuig(ci: CanvasItem, p: Vector2, hoek: float, kleur: Color, hoogte: float, politie := false, schaal := 1.6) -> void:
 	if kleur == Stad.JET_KLEUR:
 		straaljager(ci, p, hoek, hoogte)
 		return
@@ -91,6 +91,9 @@ static func vliegtuig(ci: CanvasItem, p: Vector2, hoek: float, kleur: Color, hoo
 	ci.draw_rect(Rect2(-4, -26, 10, 52), schaduw)
 	ci.draw_rect(Rect2(-20, -9, 6, 18), schaduw)
 	ci.draw_set_transform(p, hoek, Vector2(k, k))
+	if hoogte < 0.05 and schaal > 1.0:  # landingsgestel: wielen naast de romp (alleen op de grond)
+		for w in [Rect2(16, -5.5, 4, 2), Rect2(16, 3.5, 4, 2), Rect2(-1, -9, 5, 3), Rect2(-1, 6, 5, 3)]:
+			ci.draw_rect(w, Color("#1d1d26"))
 	var romp := Color("#f4f6fb") if politie else kleur
 	vorm(ci, PackedVector2Array([Vector2(-6, -28), Vector2(6, -28), Vector2(10, 0), Vector2(6, 28), Vector2(-6, 28), Vector2(-2, 0)]), romp, RAND)
 	vorm(ci, PackedVector2Array([Vector2(-22, -10), Vector2(-14, -10), Vector2(-12, 0), Vector2(-14, 10), Vector2(-22, 10)]), romp, RAND)
@@ -107,7 +110,7 @@ static func vliegtuig(ci: CanvasItem, p: Vector2, hoek: float, kleur: Color, hoo
 
 ## Een straaljager: puntige neus, driehoekige (delta)vleugels en twee staartvinnen.
 static func straaljager(ci: CanvasItem, p: Vector2, hoek: float, hoogte: float) -> void:
-	var k := 1 + 0.4 * hoogte
+	var k := (1 + 0.4 * hoogte) * 1.5
 	var sh := hoogte * 45
 	var romp := PackedVector2Array([Vector2(34, 0), Vector2(20, -4), Vector2(-24, -5), Vector2(-28, 0), Vector2(-24, 5), Vector2(20, 4)])
 	var vleugels := PackedVector2Array([Vector2(10, 0), Vector2(-16, -26), Vector2(-24, -26), Vector2(-20, 0), Vector2(-24, 26), Vector2(-16, 26)])

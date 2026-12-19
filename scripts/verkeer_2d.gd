@@ -223,6 +223,7 @@ func _draw() -> void:
 	_stippelcirkel(Spel.HELIWINKEL, 24 + sin(tijd) * 3, Color("#ffd23f"), "heli €300", 12)
 	_stippelcirkel(Spel.RCSHOP, 22 + sin(tijd) * 3, Color("#5df2ff"), "RC", 14)
 	_stippelcirkel(Spel.GYM, 22 + sin(tijd) * 3, Color("#ff9f1c"), "gym")
+	_stippelcirkel(Spel.FASTFOOD, 22 + sin(tijd) * 3, Color("#ffd23f"), "burger", 12)
 	_stippelcirkel(Spel.ZIEKENHUIS, 20 + sin(tijd) * 3, Color("#ff4d5e"), "+", 20)
 	_stippelcirkel(Spel.THUIS, 20 + sin(tijd) * 3, Color("#7dff8a"), "deur")
 	for st in spel.stations:

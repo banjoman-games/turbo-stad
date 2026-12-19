@@ -21,7 +21,7 @@ func koppel(nieuw_spel: Spel) -> void:
 	spel = nieuw_spel
 	var kleuren := {
 		Stad.WEG: Color("#59606b"), Stad.STOEP: Color("#9a958a"), Stad.GEBOUW: Color("#2b3a4c"),
-		Stad.PARK: Color("#5fb35a"), Stad.VLIEGVELD: Color("#7a8088"), Stad.CIRCUIT: Color("#4f9a4a"),
+		Stad.PARK: Color("#5fb35a"), Stad.VLIEGVELD: Color("#7a8088"), Stad.CIRCUIT: Color("#4f9a4a"), Stad.HEK: Color("#d1d5db"),
 	}
 	var img := Image.create_empty(NX, NY, false, Image.FORMAT_RGB8)
 	for y in NY:

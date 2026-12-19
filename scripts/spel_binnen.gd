@@ -71,7 +71,7 @@ func ga_binnen(k: String) -> void:
 	var welkom := {"home": "Welkom thuis! Je huis heeft 3 verdiepingen.", "villa": "Welkom in je villa, baas!",
 		"rhome": "Welkom in je eigen huis, Ronnie!", "bank": "Welkom bij de Turbo Bank",
 		"gym": "Welkom bij Sportschool Spierbal! Loop naar de loopband of de gewichten.",
-		"rcshop": "Welkom in de RC-vliegshop van Ruud!", "shop": "Welkom in de winkel! Er zijn 3 verdiepingen."}
+		"rcshop": "Welkom in de RC-vliegshop van Ruud!", "fastfood": "Welkom bij Turbo Burger! Bestel bij de toonbank.", "shop": "Welkom in de winkel! Er zijn 3 verdiepingen."}
 	if k == "burgle":
 		zeg("Ssst... de bewoners slapen. Pak de spullen en wees stil!" if donker() > 0.5
 			else "Pas op, het is dag: de bewoners zijn thuis! Wees heel stil.")
@@ -621,6 +621,35 @@ func _maak_kamers() -> void:
 			"plekken": [_buit_plek(0, Vector2(RW - 85, 100), "Sieraden"), _buit_plek(1, Vector2(315, 280), "Laptop"),
 				_buit_plek(2, Vector2(RW - 70, RH - 200), "Spaarpot"), _buit_plek(3, Vector2(200, 60), "Horloge")]},
 	]}
+
+	# Turbo Burger: eten kopen aan de toonbank, een ijsje bij de machine
+	var bestel := func(naam: String, prijs: int, honger: float, slaap: float, tekst: String) -> Dictionary:
+		return {"t": "%s (€%d)" % [naam, prijs], "f": func():
+			if geld < prijs:
+				zeg("Te weinig geld! Je hebt €%d." % geld)
+				return
+			geld -= prijs
+			eten = minf(100, eten + honger)
+			energie = minf(100, energie + slaap)
+			zeg(tekst)}
+	var plekken_ff: Array = [
+		bestel.call("Burgermenu", 8, 60, 0, "Mmm, een dikke Turbo Burger met patat! Honger +60"),
+		bestel.call("Patatje", 4, 25, 0, "Krokante patat met mayo! Honger +25"),
+		bestel.call("Milkshake", 5, 10, 12, "Koude aardbeienshake! Honger +10, slaap +12"),
+		bestel.call("Kindermenu", 6, 35, 0, "Kindermenu met een speeltje: een mini-raceautootje! Honger +35"),
+	]
+	for k in plekken_ff.size():
+		plekken_ff[k].p = Vector2(140 + k * 120, 150)
+	var ijs: Dictionary = bestel.call("IJsje", 3, 8, 6, "Een softijsje met spikkels! Honger +8, slaap +6")
+	ijs.p = Vector2(RW - 110, 230)
+	plekken_ff.append(ijs)
+	plekken_ff.append({"p": Vector2(140, RH - 80), "t": "In de ballenbak springen", "f": func():
+		energie = maxf(0, energie - 2)
+		zeg(["Wiiie! Ballen overal!", "Je duikt de ballenbak in. Waar zijn je schoenen?", "Plons! Een zee van ballen."].pick_random())})
+	kamers.fastfood = {"stijl": "tile", "muur": "#b91c1c", "geen_trap": true, "floors": [
+		{"naam": "Turbo Burger",
+			"vast": [_r(70, 40, 500, 60), _r(RW - 90, 170, 60, 70), _r(40, RH - 150, 200, 60), _r(300, 220, 70, 44), _r(420, 220, 70, 44), _r(300, 320, 70, 44), _r(420, 320, 70, 44)],
+			"plekken": plekken_ff}]}
 
 	kamers.gym = {"stijl": "rubber", "muur": "#3b2a1a", "geen_trap": true, "floors": [
 		{"naam": "Sportschool Spierbal",
