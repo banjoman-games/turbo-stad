@@ -472,6 +472,7 @@ func _rc_tik() -> void:
 		if munten[i].distance_to(Vector2(r.x, r.y)) < 26:
 			geld += 10
 			munten[i] = _willekeurige_weg_plek()
+			geluid.emit("munt")
 			zweef(Vector2(r.x, r.y), "+€10")
 	if r.ring != null:
 		var q: Vector2 = r.ring.pts[r.ring.k]

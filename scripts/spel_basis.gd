@@ -15,6 +15,7 @@ signal bericht(tekst: String)  ## de opdracht bovenin beeld
 signal melding(tekst: String)  ## een korte pop-up in het midden
 signal gepakt(titel: String, tekst: String)      ## GEPAKT! of K.O.
 signal paneel(soort: String)                     ## open een venster (kluis, garage, telefoon...)
+signal geluid(naam: String)   ## vraag om een geluidje ("toeter_<type>", "munt", "pakket")
 
 const T := Stad.T
 const N := Stad.N
@@ -1036,6 +1037,7 @@ func _pak_munten() -> void:
 		if munten[i].distance_to(pos) < 24:
 			geld += 10
 			munten[i] = _willekeurige_weg_plek()
+			geluid.emit("munt")
 
 
 func nieuwe_opdracht() -> void:
@@ -1064,6 +1066,7 @@ func _check_opdracht() -> void:
 			var beloning := 100 + roundi(tijd_over / 60.0) * 5
 			geld += beloning
 			bezorgd += 1
+			geluid.emit("pakket")
 			melding.emit("Bezorgd! +€%d" % beloning)
 			nieuwe_opdracht()
 		return

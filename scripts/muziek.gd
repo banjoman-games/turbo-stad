@@ -67,6 +67,14 @@ func _ready() -> void:
 		zender = clampi(cfg.get_value("muziek", "zender", 0), 0, RADIO.size() - 1)
 
 
+## Bij afsluiten eerst de achtergrond-threads laten afmaken, anders rekenen ze
+## verder met een script dat al is opgeruimd.
+func _exit_tree() -> void:
+	for taak in _bezig.values():
+		WorkerThreadPool.wait_for_task_completion(taak)
+	_bezig.clear()
+
+
 func _bewaar() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("muziek", "aan", aan)

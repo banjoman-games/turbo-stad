@@ -36,6 +36,7 @@
 - `scripts/deeltjes_3d.gd`: deeltjes in 3D via twee MultiMeshes (rook/stof/water en optellend vuur/vonken, binnenklasse `Bak`) plus bandensporen (ring van 400, vervagen in de shader). Leest alleen uit `Spel` (drift, `_bots_pauze`, `boost_actief`, `auto_hp`, `wrakken`, `boot_rit`). Kost ~0,2 ms per beeldje.
 - `scripts/paneel.gd`: alle vensters (kluis, kast, garage, gym, rc, station, missie, race, personages, kaart, telefoon), in code opgebouwd; main pauzeert de boom zolang er een open is.
 - `scripts/muziek.gd`: muziek en radio worden in code gesynthetiseerd (AudioStreamWAV), plus toeters.
+- `scripts/geluiden.gd`: geluidseffecten, ook gesynthetiseerd (in een WorkerThreadPool-taak). Doorlopend (motor met schakelen via `pitch_scale`, banden, sirene, rotor) en eenmalig (`speel(naam)`: bots, krak, boem, woesj, munt, pakket). Leest uit `Spel`; alleen munt/pakket komen via het signaal `geluid` (main stuurt `toeter_*` naar muziek, de rest naar geluiden).
 - `scripts/hud.gd` + `hud_overlay.gd`: HUD; de overlay tekent de vermoeidheidsrand, knipperen en in 3D de pijl naar het doel.
 - `scripts/minikaart.gd`, `sterren.gd`: Controls in de HUD die zelf tekenen. Klik op de minikaart = grote kaart.
 - `scripts/menu.gd`: startmenu met 3 opslagvakken (wissen met "Zeker?").

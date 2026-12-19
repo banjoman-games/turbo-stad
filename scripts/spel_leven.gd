@@ -3,7 +3,6 @@ extends SpelBasis
 ## Deel 2 van de spelwereld: de klok, dag en nacht, honger, slaap en leven,
 ## het ziekenhuis, de haai, de garage (upgrades), eigen garages, kleding en de toeter.
 
-signal geluid(naam: String)   ## vraag om een geluidje (bijvoorbeeld "toeter")
 
 const ZIEKENHUIS_AUTO := Vector2(25 * T + T / 2.0, 22 * T + T / 2.0)
 const THUIS_AUTO := Vector2(9 * T + T / 2.0, 12 * T + T / 2.0)

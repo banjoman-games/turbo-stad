@@ -13,6 +13,7 @@ var paneel: CanvasLayer
 var binnen: CanvasLayer
 var nacht: Node
 var muziek: Node
+var geluiden: Node   ## motor, banden, botsingen... (scripts/geluiden.gd)
 var in_3d := false
 var gestart := false
 var _opslaan_t := 0.0
@@ -33,6 +34,9 @@ func _ready() -> void:
 	muziek = preload("res://scripts/muziek.gd").new()
 	muziek.spel = spel
 	add_child(muziek)
+	geluiden = preload("res://scripts/geluiden.gd").new()
+	geluiden.spel = spel
+	add_child(geluiden)
 	hud.overlay.wereld_3d = wereld_3d
 
 	# Signalen koppelen: als het spel iets meldt, laat de HUD het zien
@@ -40,7 +44,11 @@ func _ready() -> void:
 	spel.melding.connect(hud.toon_melding)
 	spel.gepakt.connect(_gepakt)
 	spel.paneel.connect(_open_paneel)
-	spel.geluid.connect(func(naam: String): muziek.toeter(naam.trim_prefix("toeter_")))
+	spel.geluid.connect(func(naam: String):
+		if naam.begins_with("toeter_"):
+			muziek.toeter(naam.trim_prefix("toeter_"))
+		else:
+			geluiden.speel(naam))
 	paneel.gesloten.connect(func(): get_tree().paused = false)
 	muziek.dj.connect(hud.toon_dj)
 	menu.spelen.connect(_start)
@@ -77,6 +85,7 @@ func _start(met_3d: bool, verkennen: bool, vak: int) -> void:
 	hud.show()
 	get_tree().paused = false
 	muziek.actief = true
+	geluiden.actief = true
 	if geladen:
 		spel.melding.emit("Welkom terug!")
 	await get_tree().create_timer(0.3).timeout
