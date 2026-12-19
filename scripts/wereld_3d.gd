@@ -219,6 +219,42 @@ void fragment() {
 }
 """
 
+## Bomen: gewone belichting met vertex colors, maar als een boom tussen de camera en
+## jou in staat, wordt hij doorzichtig (met een rasterpatroon). Dan zit de camera er
+## in bochten niet in vast en verdwijnt je auto niet achter een boom.
+const BOOM_SHADER := """
+shader_type spatial;
+
+uniform vec3 speler = vec3(0.0);  // waar jij bent (meters), gezet door wereld_3d
+
+varying vec3 wpos;
+
+vec3 naar_lineair(vec3 c) {
+	return mix(pow((c + vec3(0.055)) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
+}
+
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	// Afstand van dit stukje boom tot de lijn camera -> speler
+	vec3 a = CAMERA_POSITION_WORLD;
+	vec3 ab = speler - a;
+	float t = clamp(dot(wpos - a, ab) / max(dot(ab, ab), 0.001), 0.0, 1.0);
+	float d = length(wpos - (a + ab * t));
+	float zicht = clamp((d - 1.2) / 2.5, 0.0, 1.0);
+	// 4x4 rasterpatroon: hoe dichter bij de lijn, hoe meer pixels we weglaten
+	vec2 f = mod(floor(FRAGCOORD.xy), 4.0);
+	float drempel = (mod(f.x + f.y * 2.0, 4.0) * 4.0 + mod(f.y + f.x * 3.0, 4.0)) / 16.0;
+	if (zicht < drempel + 0.03) {
+		discard;
+	}
+	ALBEDO = naar_lineair(COLOR.rgb);
+	ROUGHNESS = 0.9;
+}
+"""
+
 @export var spel: Spel
 
 var camera: Camera3D
@@ -261,6 +297,7 @@ var _bundel_mat: ShaderMaterial      ## lichtbundels van koplampen op de weg
 var _koplamp_spot: SpotLight3D       ## echte koplamp van jouw auto ('s nachts)
 var _poelen: MeshInstance3D
 var _poppetje_sleutel := ""
+var _boom_mat: ShaderMaterial        ## alle bomen (zie BOOM_SHADER)
 
 
 func _ready() -> void:
@@ -280,6 +317,9 @@ func _ready() -> void:
 	_maak_voetgangers()
 	_maak_winkel_ring()
 	_maak_schijven()
+	var deeltjes := preload("res://scripts/deeltjes_3d.gd").new()
+	deeltjes.spel = spel
+	add_child(deeltjes)
 	camera = Camera3D.new()
 	camera.fov = 60
 	camera.far = 500
@@ -423,6 +463,7 @@ func _volg_camera(delta: float) -> void:
 	else:
 		camera.position = camera.position.lerp(doel, 1.0 - pow(0.8, delta * 60))
 	camera.look_at(naar_3d(p, alt + 12))
+	_boom_mat.set_shader_parameter("speler", naar_3d(p, alt + 12))
 	_koplamp.position = naar_3d(p + Vector2.from_angle(a) * 60, alt + 40)
 	# In een auto schijnt de koplamp vooruit en een beetje omlaag
 	var voor := Vector2.from_angle(a)
@@ -547,6 +588,43 @@ func _maak_lantaarns(st: SurfaceTool) -> void:
 	_poelen.material_override = _poel_mat
 	_poelen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_poelen)
+
+
+## Bomen langs de weg: midden op elke stoep tussen twee lantaarnpalen.
+## Daarna wordt `st` (met ook de parkbomen) één model met de BOOM_SHADER.
+## Ronde kruinen (anders dan de puntige parkbomen), in een paar groentinten.
+func _maak_straatbomen(st: SurfaceTool) -> void:
+	var bol := SphereMesh.new()
+	bol.radial_segments = 7
+	bol.rings = 4
+	var kruin := bol.get_mesh_arrays()  # bol met straal 0,5 en hoogte 1
+	var stam := _cilinder_arrays(2, 2.5, 22, 5)
+	var groen := [Color("#3f9b4f"), Color("#4fae55"), Color("#358a46"), Color("#5bb35e")]
+	var stad := spel.stad
+	for y in N:
+		for x in N:
+			var a := x % 8
+			var b := y % 8
+			var p: Vector2
+			# Linker- en rechterstoep (tegel 2 of 7 van het blok), op de grens van tegel 4 en 5
+			if (a == 2 or a == 7) and b == 4 and stad.tegel(x, y) == Stad.STOEP and stad.tegel(x, y + 1) == Stad.STOEP:
+				p = Vector2(x * T + (12 if a == 2 else T - 12), (y + 1) * T)
+			elif (b == 2 or b == 7) and a == 4 and stad.tegel(x, y) == Stad.STOEP and stad.tegel(x + 1, y) == Stad.STOEP:
+				p = Vector2((x + 1) * T, y * T + (12 if b == 2 else T - 12))
+			else:
+				continue
+			var zaad := fmod(x * 0.37 + y * 0.71, 1.0)
+			var r := 13.0 + zaad * 6.0
+			_voeg_toe(st, stam, Color("#6b4a2b"), Transform3D(Basis(), Vector3(p.x, 11, p.y) * S))
+			_voeg_toe(st, kruin, groen[int(zaad * 4) % 4],
+				Transform3D(Basis.from_scale(Vector3(r * 2, r * 2.2, r * 2) * S), Vector3(p.x, 22 + r, p.y) * S))
+	_boom_mat = ShaderMaterial.new()
+	_boom_mat.shader = Shader.new()
+	_boom_mat.shader.code = BOOM_SHADER
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = _boom_mat
+	add_child(mi)
 
 
 # ------------------------------------------------------------------ opbouw
@@ -694,6 +772,8 @@ func _maak_stad() -> void:
 	var vijver := _cilinder_arrays(30, 30, 1, 16)
 	var vijvers := SurfaceTool.new()  # apart model, met de water-shader
 	vijvers.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bomen := SurfaceTool.new()   # alle bomen: apart model, worden doorzichtig bij de camera
+	bomen.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var s := 4.0 * T
 
 	for b in spel.stad.blokken:
@@ -710,8 +790,8 @@ func _maak_stad() -> void:
 				var bz: float = z0 + 20 + boom[1] * (s - 40)
 				var straal: float = 16 * boom[2] + 6
 				var hoogte: float = 46 * boom[2] + 16
-				_voeg_toe(st, stam, Color("#7a5230"), Transform3D(Basis(), Vector3(bx, 7, bz) * S))
-				_voeg_toe(st, kroon, Color("#2f8a4a"),
+				_voeg_toe(bomen, stam, Color("#7a5230"), Transform3D(Basis(), Vector3(bx, 7, bz) * S))
+				_voeg_toe(bomen, kroon, Color("#2f8a4a"),
 					Transform3D(Basis.from_scale(Vector3(straal, hoogte, straal)), Vector3(bx, 12 + hoogte / 2, bz) * S))
 			continue
 		if b.soort == "vliegveld":
@@ -746,6 +826,7 @@ func _maak_stad() -> void:
 
 	_maak_spoor(st)
 	_maak_lantaarns(st)
+	_maak_straatbomen(bomen)
 	add_child(_maak_mesh_instance(st))
 	var gevel_model := MeshInstance3D.new()
 	gevel_model.mesh = gevels.commit()
