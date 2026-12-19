@@ -27,11 +27,19 @@ func _ready() -> void:
 	add_child(paneel)
 	binnen = preload("res://scripts/binnen_2d.gd").new()
 	binnen.spel = spel
+	binnen.wereld_3d = wereld_3d
 	add_child(binnen)
 	nacht = preload("res://scripts/nacht_2d.gd").new()
 	nacht.spel = spel
 	nacht.camera = camera_2d
 	add_child(nacht)
+	# Deeltjes in 2D: rook en vonken boven het verkeer, de bandensporen eronder
+	var deeltjes_2d := preload("res://scripts/deeltjes_2d.gd").new()
+	deeltjes_2d.spel = spel
+	wereld_2d.add_child(deeltjes_2d)
+	wereld_2d.add_child(deeltjes_2d.sporen)
+	wereld_2d.move_child(deeltjes_2d, $Wereld2D/Verkeer2D.get_index() + 1)
+	wereld_2d.move_child(deeltjes_2d.sporen, $Wereld2D/Verkeer2D.get_index())
 	weer_2d = preload("res://scripts/weer_2d.gd").new()
 	weer_2d.spel = spel
 	add_child(weer_2d)

@@ -128,6 +128,18 @@ func _onweer_tik() -> void:
 		_donder.append([int(30 + afstand * 150), 1.0 - afstand * 0.6])
 
 
+## Waar vallen de schaduwen (voor 2D)? x en y = hoeveel pixels de schaduw opschuift per
+## pixel hoogte, z = hoe donker (0 = geen schaduw). Dezelfde zonnebaan als in 3D
+## (op om 7 uur, onder om 18 uur); bij bewolking zijn schaduwen zwakker.
+func schaduw() -> Vector3:
+	var t := (fmod(spel_min, 1440) / 60.0 - 7.0) / 11.0
+	var hoogte := sin(t * PI) * deg_to_rad(62)
+	var draai := lerpf(deg_to_rad(100), deg_to_rad(-100), t)
+	var sterk := clampf(rad_to_deg(hoogte) / 8.0, 0, 1) * (1.0 - 0.75 * bewolking)
+	var lengte := minf(1.0 / tan(maxf(hoogte, deg_to_rad(14))), 1.2)  # laag bij de horizon niet eindeloos lang
+	return Vector3(-sin(draai) * lengte, -cos(draai) * lengte, sterk)
+
+
 ## Een icoontje voor de HUD.
 func weer_icoon() -> String:
 	match weer:

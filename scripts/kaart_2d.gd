@@ -7,6 +7,8 @@ extends Node2D
 ## - We knippen de stad in stukken van 10 x 10 tegels. Godot slaat stukken die
 ##   buiten beeld liggen dan vanzelf over. Dat maakt het spel veel sneller dan
 ##   één reusachtige tekening van de hele stad.
+## - Lagen (van onder naar boven): water, strand, grond, vijvers, schaduwen, gebouwen.
+##   De schaduwen worden alleen opnieuw getekend als de zon een stuk verschoven is.
 
 @export var spel: Spel
 
@@ -22,15 +24,91 @@ const KLEUR_VLIEGVELD := Color("#4a4f57")
 const KLEUR_CIRCUIT := Color("#4f9a4a")
 const KLEUR_STREEP := Color("#e8e4d0")
 const KLEUR_ZEBRA := Color(1, 1, 1, 0.67)
+const BOOM_GROEN := [Color("#3f9b4f"), Color("#4fae55"), Color("#358a46"), Color("#5bb35e")]
+
+## Water: golfjes, glinstering en schuim langs het strand. Het is één groot vlak;
+## de shader rekent per pixel uit hoe ver je van de kust bent (diep = donkerder).
+const WATER_SHADER := """
+shader_type canvas_item;
+
+uniform float nacht = 0.0;
+uniform vec4 land = vec4(0.0, 0.0, 5040.0, 5040.0);  // x0, y0, x1, y1 van de stad (pixels)
+
+varying vec2 w;
+
+float toeval(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float ruis(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(toeval(i), toeval(i + vec2(1.0, 0.0)), f.x),
+		mix(toeval(i + vec2(0.0, 1.0)), toeval(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+void vertex() {
+	w = VERTEX;  // de node staat op (0, 0), dus dit is de plek in de wereld
+}
+
+void fragment() {
+	float t = TIME;
+	vec2 q = max(land.xy - w, w - land.zw);
+	float d = length(max(q, vec2(0.0)));  // afstand tot de kust (0 = in de stad, bv. een vijver)
+	vec3 c = mix(vec3(0.41, 0.71, 0.9), vec3(0.086, 0.31, 0.525), smoothstep(0.0, 800.0, d));
+	// Golfjes: twee sinusgolven die door elkaar heen lopen, wat verstoord met ruis
+	float g = sin(w.x * 0.021 + t * 1.1 + sin(w.y * 0.013) * 2.0) * sin(w.y * 0.017 - t * 0.8 + sin(w.x * 0.011) * 2.0);
+	c += vec3(0.06, 0.08, 0.09) * g * (0.6 + 0.4 * ruis(w * 0.01 + t * 0.05));
+	// Glinsteringen van de zon (alleen overdag): kleine puntjes waar twee ruispatronen allebei hoog zijn
+	float gl = smoothstep(0.6, 0.85, ruis(w * 0.22 + vec2(t * 0.9, -t * 0.5)) * ruis(w * 0.13 - t * 0.4));
+	c += vec3(gl) * (1.0 - nacht) * 0.45;
+	// Schuim: een witte rand die tegen het strand op rolt
+	float rand = d - 14.0;
+	float golf = 9.0 + 6.0 * sin(t * 1.5 + (w.x + w.y) * 0.02);
+	float schuim = smoothstep(golf + 7.0, golf, rand) * step(0.0, rand);
+	schuim *= 0.6 + 0.4 * ruis(w * 0.15 + t);
+	c = mix(c, vec3(0.96), schuim * 0.85);
+	COLOR = vec4(c, 1.0);
+}
+"""
+
+var _water_mat: ShaderMaterial
+var _schaduw_laag: Node2D
+var _schaduwen: Array[Node2D] = []    ## de schaduwlaag, in stukken
+var _schaduw_nu := Vector2(INF, INF)  ## voor welke zonnestand de schaduwen getekend zijn
+var _straatbomen: Array = []          ## [plek, straal, kleur] (zelfde plekken als in 3D)
 
 
 func _ready() -> void:
-	# Eerst alle grondstukken, daarna alle gebouwen: zo vallen schaduwen
-	# en borden nooit onder de grond van een buurstuk.
+	_zoek_straatbomen()
 	var aantal := ceili(float(N) / STUK)
+	_water_mat = ShaderMaterial.new()
+	_water_mat.shader = Shader.new()
+	_water_mat.shader.code = WATER_SHADER
+	_water_mat.set_shader_parameter("land", Vector4(0, 0, N * T, N * T))
+	var water := Node2D.new()
+	water.name = "Water"
+	water.material = _water_mat
+	add_child(water)
+	water.draw.connect(func(): water.draw_rect(Rect2(-4000, -4000, N * T + 8000, N * T + 8000), Color.WHITE))
+	var eiland := Node2D.new()
+	eiland.name = "StrandEnEiland"
+	add_child(eiland)
+	eiland.draw.connect(_teken_eiland.bind(eiland))
+	# Eerst alle grondstukken, daarna schaduwen en gebouwen: zo vallen schaduwen
+	# en borden nooit onder de grond van een buurstuk.
 	var grond := Node2D.new()
 	grond.name = "Grond"
 	add_child(grond)
+	var vijvers := Node2D.new()
+	vijvers.name = "Vijvers"
+	vijvers.material = _water_mat
+	add_child(vijvers)
+	vijvers.draw.connect(_teken_vijvers.bind(vijvers))
+	_schaduw_laag = Node2D.new()
+	_schaduw_laag.name = "Schaduwen"
+	add_child(_schaduw_laag)
 	var gebouwen := Node2D.new()
 	gebouwen.name = "Gebouwen"
 	add_child(gebouwen)
@@ -39,6 +117,10 @@ func _ready() -> void:
 			var g := Node2D.new()
 			grond.add_child(g)
 			g.draw.connect(_teken_grond.bind(g, sx, sy))
+			var sch := Node2D.new()
+			_schaduw_laag.add_child(sch)
+			sch.draw.connect(_teken_schaduwen.bind(sch, sx, sy))
+			_schaduwen.append(sch)
 			var b := Node2D.new()
 			gebouwen.add_child(b)
 			b.draw.connect(_teken_gebouwen.bind(b, sx, sy))
@@ -63,31 +145,45 @@ func _ready() -> void:
 	perrons.name = "Perrons"
 	add_child(perrons)
 	perrons.draw.connect(_teken_perrons.bind(perrons))
-	queue_redraw()
 
 
-## Kaart2D zelf tekent alleen de zee en het eiland (een paar grote vlakken).
-func _draw() -> void:
+## Schaduwen opnieuw tekenen als de zon genoeg verschoven is, en het water laten weten of het nacht is.
+func _process(_delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	var z := spel.schaduw()
+	_schaduw_laag.modulate.a = z.z  # hoe donker: dat kan zonder opnieuw te tekenen
+	var richting := Vector2(z.x, z.y)
+	if z.z > 0 and richting.distance_to(_schaduw_nu) > 0.03:
+		_schaduw_nu = richting
+		for sch in _schaduwen:
+			sch.queue_redraw()
+	_water_mat.set_shader_parameter("nacht", spel.donker())
+
+
+## Een vast "willekeurig" getal (0..1) voor een plek: elke keer hetzelfde, dus de stad verandert niet.
+static func _toeval(x: float, y: float, k := 0.0) -> float:
+	return fposmod(sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453, 1.0)
+
+
+## Het strand rond de stad, de boeienlijn en het gevangeniseiland (boven op het water).
+func _teken_eiland(ci: CanvasItem) -> void:
 	var m := float(N * T)
 	var wm := Stad.WM * T
-	draw_rect(Rect2(-4000, -4000, m + 8000, m + 8000), Color("#164f86"))
-	draw_rect(Rect2(-wm, -wm, m + 2 * wm, m + 2 * wm), Color("#1f6fa8"))
-	draw_rect(Rect2(-2 * T, -2 * T, m + 4 * T, m + 4 * T), Color("#3d93d6"))
-	draw_rect(Rect2(-0.6 * T, -0.6 * T, m + 1.2 * T, m + 1.2 * T), Color("#69b6e6"))
-	draw_rect(Rect2(-14, -14, m + 28, m + 28), Color("#f0d9a0"))
+	ci.draw_rect(Rect2(-14, -14, m + 28, m + 28), Color("#f0d9a0"))
 	# Boeienlijn: de grens van de wereld
-	draw_rect(Rect2(-wm, -wm, m + 2 * wm, m + 2 * wm), Color(1, 1, 1, 0.5), false, 2)
+	ci.draw_rect(Rect2(-wm, -wm, m + 2 * wm, m + 2 * wm), Color(1, 1, 1, 0.5), false, 2)
 	# Gevangeniseiland
 	var ix := Stad.ISL_X0 * T
 	var iy := Stad.ISL_Y0 * T
 	var iw := (Stad.ISL_X1 - Stad.ISL_X0 + 1) * T
 	var ih := (Stad.ISL_Y1 - Stad.ISL_Y0 + 1) * T
 	var midden := Vector2(ix + iw / 2.0, iy + ih / 2.0)
-	_teken_ellips(self, midden, Vector2(iw / 2.0 + 18, ih / 2.0 + 18), Color("#f0d9a0"))
-	_teken_ellips(self, midden, Vector2(iw / 2.0, ih / 2.0), Color("#6fae5a"))
-	draw_rect(Rect2(ix + 20, iy + 40, iw - 40, ih - 80), Color("#6b7280"))
-	draw_rect(Rect2(ix + 20, midden.y - 16, iw - 40, 32), Color("#e8412c"))
-	_tekst(self, Vector2(ix + 20, midden.y + 6), iw - 40, "GEVANGENIS", 15)
+	_teken_ellips(ci, midden, Vector2(iw / 2.0 + 18, ih / 2.0 + 18), Color("#f0d9a0"))
+	_teken_ellips(ci, midden, Vector2(iw / 2.0, ih / 2.0), Color("#6fae5a"))
+	ci.draw_rect(Rect2(ix + 20, iy + 40, iw - 40, ih - 80), Color("#6b7280"))
+	ci.draw_rect(Rect2(ix + 20, midden.y - 16, iw - 40, 32), Color("#e8412c"))
+	_tekst(ci, Vector2(ix + 20, midden.y + 6), iw - 40, "GEVANGENIS", 15)
 
 
 func _teken_grond(ci: CanvasItem, sx: int, sy: int) -> void:
@@ -98,22 +194,166 @@ func _teken_grond(ci: CanvasItem, sx: int, sy: int) -> void:
 			match stad.tegel(x, y):
 				Stad.WEG:
 					ci.draw_rect(r, KLEUR_WEG)
+					_teken_asfalt(ci, x, y)
 					_teken_wegstrepen(ci, x, y)
 				Stad.STOEP:
-					ci.draw_rect(r, KLEUR_STOEP)
-					ci.draw_rect(Rect2(x * T + 0.5, y * T + 0.5, T / 2.0, T / 2.0), KLEUR_STOEP_LIJN, false, 1)
+					_teken_stoep(ci, x, y)
 				Stad.PARK:
 					ci.draw_rect(r, KLEUR_PARK)
+					_teken_gras(ci, x, y)
 				Stad.VLIEGVELD:
 					ci.draw_rect(r, KLEUR_VLIEGVELD)
+					_teken_asfalt(ci, x, y)
 				Stad.CIRCUIT:
 					ci.draw_rect(r, KLEUR_CIRCUIT)
+
+
+## Asfalt: wat lichtere en donkere spikkels, af en toe een putdeksel.
+func _teken_asfalt(ci: CanvasItem, x: int, y: int) -> void:
+	for k in 10:
+		var px := x * T + _toeval(x, y, k) * (T - 3)
+		var py := y * T + _toeval(y, x, k + 11) * (T - 3)
+		var licht := _toeval(x, y, k + 23) > 0.5
+		ci.draw_rect(Rect2(px, py, 2, 2), Color(1, 1, 1, 0.05) if licht else Color(0, 0, 0, 0.12))
+	if _toeval(x, y, 99) < 0.04:
+		var p := Vector2(x * T + T * 0.3 + _toeval(x, y, 98) * T * 0.4, y * T + T * 0.5)
+		ci.draw_circle(p, 6, Color("#2c3036"))
+		ci.draw_arc(p, 6, 0, TAU, 12, Color("#555b63"), 1.5)
+
+
+## Stoep: tegels, en een lichte stoeprand aan de kant van de weg.
+func _teken_stoep(ci: CanvasItem, x: int, y: int) -> void:
+	var stad := spel.stad
+	var r := Rect2(x * T, y * T, T, T)
+	ci.draw_rect(r, KLEUR_STOEP)
+	var tegel := T / 4.0
+	for k in range(1, 4):
+		ci.draw_line(Vector2(x * T + k * tegel, y * T), Vector2(x * T + k * tegel, y * T + T), KLEUR_STOEP_LIJN, 1)
+		ci.draw_line(Vector2(x * T, y * T + k * tegel), Vector2(x * T + T, y * T + k * tegel), KLEUR_STOEP_LIJN, 1)
+	# Hier en daar een tegel die net wat anders van kleur is
+	for k in 2:
+		var tx := int(_toeval(x, y, k) * 4)
+		var ty := int(_toeval(y, x, k + 5) * 4)
+		ci.draw_rect(Rect2(x * T + tx * tegel + 1, y * T + ty * tegel + 1, tegel - 2, tegel - 2), Color(0, 0, 0, 0.05))
+	var rand := Color("#d6d2c6")
+	if stad.tegel(x - 1, y) == Stad.WEG:
+		ci.draw_rect(Rect2(x * T, y * T, 4, T), rand)
+	if stad.tegel(x + 1, y) == Stad.WEG:
+		ci.draw_rect(Rect2(x * T + T - 4, y * T, 4, T), rand)
+	if stad.tegel(x, y - 1) == Stad.WEG:
+		ci.draw_rect(Rect2(x * T, y * T, T, 4), rand)
+	if stad.tegel(x, y + 1) == Stad.WEG:
+		ci.draw_rect(Rect2(x * T, y * T + T - 4, T, 4), rand)
+
+
+## Gras: donkere en lichte plukjes, en soms een bloemetje.
+func _teken_gras(ci: CanvasItem, x: int, y: int) -> void:
+	for k in 7:
+		var p := Vector2(x * T + _toeval(x, y, k) * T, y * T + _toeval(y, x, k + 3) * T)
+		var kleur := Color("#4f9c4b") if _toeval(x, y, k + 7) < 0.6 else Color("#74c46c")
+		ci.draw_line(p, p + Vector2(-2, -4), kleur, 1.5)
+		ci.draw_line(p, p + Vector2(2, -4), kleur, 1.5)
+	if _toeval(x, y, 50) < 0.25:
+		var p := Vector2(x * T + _toeval(x, y, 51) * T, y * T + _toeval(x, y, 52) * T)
+		ci.draw_circle(p, 2.5, [Color("#ffd23f"), Color("#ff7ab0"), Color.WHITE][int(_toeval(x, y, 53) * 3)])
+
+
+## De vijvers in de parken (met de water-shader).
+func _teken_vijvers(ci: CanvasItem) -> void:
+	var s := 4 * T
+	for b in spel.stad.blokken:
+		if b.park and not b.circuit:
+			var midden := Vector2(b.x0 * T + s * 0.72, b.y0 * T + s * 0.28)
+			ci.draw_circle(midden, 33, Color.WHITE)
+
+
+## Schaduwen van gebouwen en bomen in dit stuk, in de richting van de zon.
+## De laag als geheel wordt doorzichtiger of donkerder via modulate (zie _process).
+func _teken_schaduwen(ci: CanvasItem, sx: int, sy: int) -> void:
+	var z := spel.schaduw()
+	var richting := Vector2(z.x, z.y)
+	var kleur := Color(0.05, 0.08, 0.15, 0.32)
+	var s := 4 * T
+	for b in spel.stad.blokken:
+		if int(b.x0) / STUK != sx or int(b.y0) / STUK != sy or b.circuit or b.soort == "vliegveld2":
+			continue
+		var px: float = b.x0 * T
+		var py: float = b.y0 * T
+		if b.park:
+			for boom in b.bomen:
+				var p := Vector2(px + 20 + boom[0] * (s - 40), py + 20 + boom[1] * (s - 40))
+				_schaduw_rond(ci, p, 16 * boom[2] + 6, richting * (46 * boom[2] + 28), kleur)
+			continue
+		if b.soort == "vliegveld":
+			continue
+		var info: Array = Stad.GEBOUW_INFO.get(b.soort, [])
+		var willekeurig := fmod(b.ac[0][0] * 97 + b.ac[1][1] * 31, 1.0)
+		var h: float = info[2] if info else 40 + willekeurig * 150
+		if b.gesplitst:
+			var h2: float = 30 + b.ac[2][0] * 120
+			_schaduw_blok(ci, Rect2(px + 4, py + 4, s / 2.0 - 4, s - 8), richting * h, kleur)
+			_schaduw_blok(ci, Rect2(px + s / 2.0, py + 4, s / 2.0 - 4, s - 8), richting * h2, kleur)
+		else:
+			_schaduw_blok(ci, Rect2(px + 4, py + 4, s - 8, s - 8), richting * h, kleur)
+	for boom in _straatbomen:
+		var p: Vector2 = boom[0]
+		if int(p.x / T) / STUK == sx and int(p.y / T) / STUK == sy:
+			_schaduw_rond(ci, p, boom[1], richting * 40.0, kleur)
+
+
+## Schaduw van een doos: de omtrek van het dak plus het dak verschoven over `verschuiving`.
+func _schaduw_blok(ci: CanvasItem, r: Rect2, verschuiving: Vector2, kleur: Color) -> void:
+	var punten := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+	for i in 4:
+		punten.append(punten[i] + verschuiving)
+	ci.draw_colored_polygon(Geometry2D.convex_hull(punten), kleur)
+
+
+## Schaduw van een boom: een cirkel die uitgerekt wordt in de richting van de schaduw.
+func _schaduw_rond(ci: CanvasItem, p: Vector2, r: float, verschuiving: Vector2, kleur: Color) -> void:
+	var punten := PackedVector2Array()
+	for i in 10:
+		var a := TAU * i / 10.0
+		var rand := Vector2(cos(a), sin(a)) * r
+		punten.append(p + rand)
+		punten.append(p + verschuiving + rand)
+	ci.draw_colored_polygon(Geometry2D.convex_hull(punten), kleur)
+
+
+## Straatbomen: midden op elke stoep tussen twee lantaarnpalen (dezelfde plekken als in 3D).
+func _zoek_straatbomen() -> void:
+	var stad := spel.stad
+	for y in N:
+		for x in N:
+			var a := x % 8
+			var b := y % 8
+			var p: Vector2
+			if (a == 2 or a == 7) and b == 4 and stad.tegel(x, y) == Stad.STOEP and stad.tegel(x, y + 1) == Stad.STOEP:
+				p = Vector2(x * T + (12 if a == 2 else T - 12), (y + 1) * T)
+			elif (b == 2 or b == 7) and a == 4 and stad.tegel(x, y) == Stad.STOEP and stad.tegel(x + 1, y) == Stad.STOEP:
+				p = Vector2((x + 1) * T, y * T + (12 if b == 2 else T - 12))
+			else:
+				continue
+			var zaad := fmod(x * 0.37 + y * 0.71, 1.0)
+			_straatbomen.append([p, 13.0 + zaad * 6.0, BOOM_GROEN[int(zaad * 4) % 4]])
 
 
 func _teken_gebouwen(ci: CanvasItem, sx: int, sy: int) -> void:
 	for b in spel.stad.blokken:
 		if int(b.x0) / STUK == sx and int(b.y0) / STUK == sy:
 			_teken_blok(ci, b)
+	for boom in _straatbomen:
+		var p: Vector2 = boom[0]
+		if int(p.x / T) / STUK == sx and int(p.y / T) / STUK == sy:
+			_teken_boom(ci, p, boom[1], boom[2])
+
+
+## Een boom van bovenaf: donkere rand, de kruin, en licht aan de kant van de zon (linksboven).
+func _teken_boom(ci: CanvasItem, p: Vector2, r: float, kleur: Color) -> void:
+	ci.draw_circle(p, r, kleur.darkened(0.25))
+	ci.draw_circle(p - Vector2(1, 1), r * 0.88, kleur)
+	ci.draw_circle(p - Vector2(r, r) * 0.28, r * 0.5, kleur.lightened(0.18))
+	ci.draw_circle(p - Vector2(r, r) * 0.38, r * 0.2, kleur.lightened(0.35))
 
 
 func _teken_extra(ci: CanvasItem) -> void:
@@ -253,33 +493,63 @@ func _teken_blok(ci: CanvasItem, b: Dictionary) -> void:
 	if b.circuit or b.soort == "vliegveld" or b.soort == "vliegveld2":
 		return
 	if b.park:
-		# Vijver en bomen
-		ci.draw_circle(Vector2(px + s * 0.72, py + s * 0.28), 30, Color("#4ab3e8"))
+		# Bomen (de vijver tekent de laag Vijvers, met de water-shader)
+		var midden := Vector2(px + s * 0.72, py + s * 0.28)
+		ci.draw_arc(midden, 33, 0, TAU, 32, Color("#c9b98a"), 4)  # oever
 		for boom in b.bomen:
 			var p := Vector2(px + 20 + boom[0] * (s - 40), py + 20 + boom[1] * (s - 40))
 			var straal: float = 16 * boom[2] + 6
-			ci.draw_circle(p + Vector2(4, 4), straal, Color(0, 0, 0, 0.25))
-			ci.draw_circle(p, straal, Color("#2f8a4a"))
-			ci.draw_circle(p - Vector2(straal, straal) * 0.25, straal * 0.55, Color("#3fa45c"))
+			_teken_boom(ci, p, straal, Color("#2f8a4a"))
 		return
 
-	# Gebouw: schaduw, dak en een rand
+	# Gebouw: dak met een rand. Licht aan de kant van de zon, donker aan de andere kant
 	var dak := Rect2(px + 4, py + 4, s - 8, s - 8)
-	ci.draw_rect(Rect2(dak.position + Vector2(8, 8), dak.size), Color(0, 0, 0, 0.3))
 	ci.draw_rect(dak, b.kleur)
 	if b.gesplitst:
 		ci.draw_rect(Rect2(px + s / 2.0, py + 4, s / 2.0 - 4, s - 8), b.kleur2)
-	ci.draw_rect(dak, Color(b.kleur).darkened(0.35), false, 3)
+	var donker := Color(b.kleur).darkened(0.35)
+	ci.draw_rect(Rect2(dak.position, Vector2(dak.size.x, 5)), Color(1, 1, 1, 0.18))
+	ci.draw_rect(Rect2(dak.position, Vector2(5, dak.size.y)), Color(1, 1, 1, 0.12))
+	ci.draw_rect(Rect2(dak.position.x, dak.end.y - 6, dak.size.x, 6), Color(0, 0, 0, 0.18))
+	ci.draw_rect(Rect2(dak.end.x - 6, dak.position.y, 6, dak.size.y), Color(0, 0, 0, 0.12))
+	ci.draw_rect(dak, donker, false, 3)
+	if b.gesplitst:
+		ci.draw_line(Vector2(px + s / 2.0, py + 4), Vector2(px + s / 2.0, py + s - 4), donker, 3)
+	# Dakdetails: zonnepanelen, een dakraam of een watertank (per gebouw anders)
+	var zaad := _toeval(px, py, 7)
+	if not Stad.GEBOUW_INFO.has(b.soort):
+		if zaad < 0.35:
+			var p0 := Vector2(px + s * 0.5, py + s * 0.55)
+			for i in 3:
+				for j in 2:
+					var r := Rect2(p0 + Vector2(i * 22, j * 30), Vector2(20, 28))
+					ci.draw_rect(r, Color("#1f3a6b"))
+					ci.draw_line(r.position + Vector2(10, 0), r.position + Vector2(10, 28), Color("#3d5f9a"), 1)
+					ci.draw_line(r.position + Vector2(0, 14), r.position + Vector2(20, 14), Color("#3d5f9a"), 1)
+		elif zaad < 0.65:
+			var r := Rect2(px + s * 0.55, py + s * 0.55, 46, 34)
+			ci.draw_rect(r, Color("#9fd3ec"))
+			ci.draw_rect(Rect2(r.position, Vector2(r.size.x, 8)), Color(1, 1, 1, 0.5))
+			ci.draw_rect(r, Color("#5b6470"), false, 3)
+		else:
+			var p := Vector2(px + s * 0.68, py + s * 0.68)
+			ci.draw_circle(p, 18, Color("#8b8f96"))
+			ci.draw_circle(p, 14, Color("#a6aab0"))
+			ci.draw_arc(p, 18, 0, TAU, 20, Color("#5b6470"), 2)
 	# Airco-kastjes op het dak
 	for ac in b.ac:
 		var p := Vector2(px + 14 + ac[0] * (s - 44), py + 14 + ac[1] * (s - 44))
+		ci.draw_rect(Rect2(p + Vector2(2, 3), Vector2(14, 10)), Color(0, 0, 0, 0.2))
 		ci.draw_rect(Rect2(p, Vector2(14, 10)), Color("#9aa1ab"))
+		ci.draw_circle(p + Vector2(7, 5), 3, Color("#6b7280"))
 		ci.draw_rect(Rect2(p, Vector2(14, 10)), Color("#6b7280"), false, 1)
 	# Bord met de naam van een bijzonder gebouw
 	if Stad.GEBOUW_INFO.has(b.soort):
 		var info: Array = Stad.GEBOUW_INFO[b.soort]
 		var bord := Rect2(px + 16, py + s / 2.0 - 20, s - 32, 40)
+		ci.draw_rect(Rect2(bord.position + Vector2(3, 4), bord.size), Color(0, 0, 0, 0.25))
 		ci.draw_rect(bord, Color(info[1]))
+		ci.draw_rect(Rect2(bord.position, Vector2(bord.size.x, 6)), Color(1, 1, 1, 0.2))
 		_tekst(ci, Vector2(bord.position.x, bord.position.y + 28), bord.size.x, info[0], 22)
 
 

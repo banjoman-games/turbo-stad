@@ -9,6 +9,7 @@ const KLEUR_RAAM := Color("#1b2a3a")
 const KLEUR_RAND := Color("#111111")
 
 var _zicht := Rect2()   ## wat er nu in beeld is; buiten beeld tekenen we niets
+var _schaduw := Vector3(0.3, 0.4, 0)  ## schaduwrichting van de zon (zie Spel.schaduw)
 
 
 func _process(_delta: float) -> void:
@@ -40,6 +41,7 @@ func _draw() -> void:
 	var schermgrootte := get_viewport_rect().size / camera.zoom
 	var zicht := Rect2(camera.position - schermgrootte / 2, schermgrootte).grow(80)
 	_zicht = zicht
+	_schaduw = spel.schaduw()
 	var tijd := Time.get_ticks_msec() / 1000.0
 	var tt := tijd * 5.0
 	var flits := int(tijd * 4) % 2 == 0
@@ -225,11 +227,7 @@ func _draw() -> void:
 	for w in spel.wrakken:
 		if zicht.has_point(w.pos):
 			teken_auto(w.pos, w.hoek, Color("#3a3a3a"), w.type, false)
-			draw_circle(w.pos + Vector2(sin(tt) * 4, -14 - absf(sin(tt * 0.7)) * 8), 10, Color("#55555588"))
-	if not spel.te_voet and not Spel.is_lucht(spel.soort) and spel.auto_hp < 35:
-		for k in 3:
-			var q := fmod(tt * 1.3 + k * 0.33, 1.0)
-			draw_circle(spel.pos - Vector2(cos(spel.hoek), sin(spel.hoek)) * 10 + Vector2(sin(tt * 3 + k) * 4, -q * 30), 6 + q * 10, Color("#44444499"))
+	# (rook van wrakken en kapotte auto's: zie deeltjes_2d.gd)
 
 	# Bootjes en het politiebusje
 	if spel.boot_rit != null:
@@ -402,8 +400,11 @@ func teken_auto(p: Vector2, hoek: float, kleur: Color, type: String, speler: boo
 	var l: float = maat.L
 	var w: float = maat.W
 	# Vanaf hier tekenen we "vanuit de auto": (0,0) is het midden, +x is voorkant
+	# Schaduw: valt van de zon af (overdag) of zwak recht onder de auto ('s nachts).
+	# We tekenen straks gedraaid met de auto mee, dus de richting draaien we terug.
+	var schaduw := (Vector2(_schaduw.x, _schaduw.y) * 12.0 * _schaduw.z + Vector2(2, 3) * (1.0 - _schaduw.z)).rotated(-hoek)
 	draw_set_transform(p, hoek)
-	draw_rect(Rect2(-l / 2 + 3, -w / 2 + 4, l, w), Color(0, 0, 0, 0.4))  # schaduw
+	draw_rect(Rect2(-l / 2 + schaduw.x, -w / 2 + schaduw.y, l, w), Color(0.05, 0.08, 0.15, 0.2 + 0.2 * _schaduw.z))
 
 	if type == "truck":
 		_rand_rect(Rect2(-l / 2, -w / 2, l - 15, w), Color("#d9dde3"))

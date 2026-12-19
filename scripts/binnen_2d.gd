@@ -5,10 +5,22 @@ extends CanvasLayer
 ## De kamer zelf is een Node2D die we steeds in het midden van het scherm zetten.
 ## Daardoor kunnen we tekenen in "kamercoördinaten" (0..640 x 0..420), net als
 ## in het HTML-spel.
+##
+## In 3D tekenen we dezelfde kamer (zonder poppetje en teksten) in een onzichtbaar
+## "fotovel" (SubViewport). binnen_3d.gd gebruikt dat als vloer en bovenkant van de
+## meubels. De teksten tekenen we dan over het 3D-beeld heen (_teken_ui_3d).
 
 var spel: Spel
+var wereld_3d: Node3D        ## de stad in 3D (verbergen we zolang je binnen bent)
 var _kamer: Node2D
 var _achter: ColorRect
+var _doel: CanvasItem        ## waar de tekenhulpjes nu op tekenen
+var _vloer_vel: SubViewport  ## fotovel met de kamer van bovenaf (voor 3D)
+var _vloer: Node2D
+var _drie_d: SubViewportContainer
+var _binnen_3d: SubViewport  ## zie binnen_3d.gd
+var _ui: Control             ## teksten over het 3D-beeld
+const VEL_SCHAAL := 2        ## het fotovel is 2x zo groot als de kamer, dan blijft tekst scherp
 
 
 func _ready() -> void:
@@ -21,15 +33,53 @@ func _ready() -> void:
 	_kamer = Node2D.new()
 	add_child(_kamer)
 	_kamer.draw.connect(_teken)
+	# Voor 3D: het fotovel, de 3D-kamer en een laag voor de teksten
+	_vloer_vel = SubViewport.new()
+	_vloer_vel.size = Vector2i(int(Spel.RW) * VEL_SCHAAL, int(Spel.RH) * VEL_SCHAAL)
+	_vloer_vel.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_vloer_vel)
+	_vloer = Node2D.new()
+	_vloer.scale = Vector2(VEL_SCHAAL, VEL_SCHAAL)
+	_vloer_vel.add_child(_vloer)
+	_vloer.draw.connect(_teken_vloer)
+	_drie_d = SubViewportContainer.new()
+	_drie_d.stretch = true
+	_drie_d.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_drie_d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_drie_d)
+	_binnen_3d = preload("res://scripts/binnen_3d.gd").new()
+	_drie_d.add_child(_binnen_3d)
+	_ui = Control.new()
+	_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_ui)
+	_ui.draw.connect(_teken_ui_3d)
 	hide()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	visible = spel != null and spel.kamer != ""
+	var drie_d := visible and spel.besturing_3d
+	if wereld_3d != null:
+		wereld_3d.visible = not drie_d  # de stad hoeft niet getekend te worden als je binnen bent
+	_drie_d.visible = drie_d
+	_ui.visible = drie_d
+	_kamer.visible = not drie_d
+	_achter.visible = not drie_d
+	_vloer_vel.render_target_update_mode = SubViewport.UPDATE_ALWAYS if drie_d else SubViewport.UPDATE_DISABLED
+	_binnen_3d.render_target_update_mode = SubViewport.UPDATE_ALWAYS if drie_d else SubViewport.UPDATE_DISABLED
 	if not visible:
 		return
 	if spel.bokszak > 0:
 		spel.bokszak -= 1
+	if drie_d:
+		_binnen_3d.spel = spel
+		_binnen_3d.wereld_3d = wereld_3d
+		_binnen_3d.vloer_tex = _vloer_vel.get_texture()
+		_binnen_3d.werk_bij(delta)
+		_vloer.queue_redraw()
+		_ui.queue_redraw()
+		return
 	var scherm := get_viewport().get_visible_rect().size
 	var schaal := minf(1.0, minf(scherm.x / (Spel.RW + 80), (scherm.y - 40) / (Spel.RH + 150)))
 	_kamer.scale = Vector2(schaal, schaal)
@@ -44,62 +94,78 @@ func _k(c) -> Color:
 
 
 func box(x: float, y: float, w: float, h: float, c, lijn = "#1d0f05") -> void:
-	_kamer.draw_rect(Rect2(x + 5, y + 6, w, h), Color(0, 0, 0, 0.2))
-	_kamer.draw_rect(Rect2(x, y, w, h), _k(c))
-	_kamer.draw_rect(Rect2(x + 1.5, y + 1.5, w - 3, h - 3), _k(lijn), false, 3)
+	_doel.draw_rect(Rect2(x + 5, y + 6, w, h), Color(0, 0, 0, 0.2))
+	_doel.draw_rect(Rect2(x, y, w, h), _k(c))
+	_doel.draw_rect(Rect2(x + 1.5, y + 1.5, w - 3, h - 3), _k(lijn), false, 3)
 
 
 func label(t: String, x: float, y: float, c = "#1d0f05", grootte := 15) -> void:
-	Teken.tekst(_kamer, Vector2(x, y), t, grootte, _k(c))
+	Teken.tekst(_doel, Vector2(x, y), t, grootte, _k(c))
 
 
 func R(x: float, y: float, w: float, h: float, c) -> void:
-	_kamer.draw_rect(Rect2(x, y, w, h), _k(c))
+	_doel.draw_rect(Rect2(x, y, w, h), _k(c))
 
 
 func SR(x: float, y: float, w: float, h: float, c, dikte := 2.0) -> void:
-	_kamer.draw_rect(Rect2(x, y, w, h), _k(c), false, dikte)
+	_doel.draw_rect(Rect2(x, y, w, h), _k(c), false, dikte)
 
 
 func C(x: float, y: float, r: float, c) -> void:
-	_kamer.draw_circle(Vector2(x, y), r, _k(c))
+	_doel.draw_circle(Vector2(x, y), r, _k(c))
 
 
 func CS(x: float, y: float, r: float, c, dikte := 2.0) -> void:
-	_kamer.draw_arc(Vector2(x, y), r, 0, TAU, 32, _k(c), dikte)
+	_doel.draw_arc(Vector2(x, y), r, 0, TAU, 32, _k(c), dikte)
 
 
 func E(x: float, y: float, rx: float, ry: float, c) -> void:
-	_kamer.draw_colored_polygon(Teken.ellips(Vector2(x, y), Vector2(rx, ry), 24), _k(c))
+	_doel.draw_colored_polygon(Teken.ellips(Vector2(x, y), Vector2(rx, ry), 24), _k(c))
 
 
 func ES(x: float, y: float, rx: float, ry: float, c, dikte := 2.0) -> void:
-	_kamer.draw_polyline(Teken.gesloten(Teken.ellips(Vector2(x, y), Vector2(rx, ry), 24)), _k(c), dikte)
+	_doel.draw_polyline(Teken.gesloten(Teken.ellips(Vector2(x, y), Vector2(rx, ry), 24)), _k(c), dikte)
 
 
 func A(x: float, y: float, r: float, a0: float, a1: float, c, dikte := 2.0) -> void:
 	if a1 <= a0:
 		a1 += TAU
-	_kamer.draw_arc(Vector2(x, y), r, a0, a1, 24, _k(c), dikte)
+	_doel.draw_arc(Vector2(x, y), r, a0, a1, 24, _k(c), dikte)
 
 
 func AF(x: float, y: float, r: float, a0: float, a1: float, c) -> void:
 	if a1 <= a0:
 		a1 += TAU
-	_kamer.draw_colored_polygon(Teken.boog(Vector2(x, y), r, a0, a1, 16), _k(c))
+	_doel.draw_colored_polygon(Teken.boog(Vector2(x, y), r, a0, a1, 16), _k(c))
 
 
 func L(x1: float, y1: float, x2: float, y2: float, c, dikte := 2.0) -> void:
-	_kamer.draw_line(Vector2(x1, y1), Vector2(x2, y2), _k(c), dikte)
+	_doel.draw_line(Vector2(x1, y1), Vector2(x2, y2), _k(c), dikte)
 
 
 func groot(t: String, x: float, y: float, c, grootte: int) -> void:
-	Teken.tekst(_kamer, Vector2(x, y - grootte * 0.3), t, grootte, _k(c))
+	Teken.tekst(_doel, Vector2(x, y - grootte * 0.3), t, grootte, _k(c))
 
 
 # ------------------------------------------------------------------ de kamer
 
+## 2D: de hele kamer met jou erin en alle teksten.
 func _teken() -> void:
+	_doel = _kamer
+	_teken_ruimte(true)
+	_teken_speler_en_teksten()
+
+
+## 3D: alleen de ruimte (vloer, meubels, muren) in het fotovel.
+func _teken_vloer() -> void:
+	if spel == null or spel.kamer == "":
+		return
+	_doel = _vloer
+	_teken_ruimte(false)
+
+
+## Vloer, meubels, trap, muren en prijskaartjes. `met_mensen`: ook de medegevangenen (alleen in 2D).
+func _teken_ruimte(met_mensen: bool) -> void:
 	var RW := Spel.RW
 	var RH := Spel.RH
 	var r: Dictionary = spel.kamers[spel.kamer]
@@ -133,7 +199,7 @@ func _teken() -> void:
 				for x in range((y / 36 % 2) * 24, int(RW) + 48, 48):
 					var rr := Rect2(x - 24, y, 46, 34).intersection(Rect2(0, 0, RW, RH))
 					if rr.size.x > 0:
-						_kamer.draw_rect(rr, Color("#9ca3af") if fmod((x + y) / 12.0, 3.0) < 1.5 else Color("#a8afb8"))
+						_doel.draw_rect(rr, Color("#9ca3af") if fmod((x + y) / 12.0, 3.0) < 1.5 else Color("#a8afb8"))
 		_:
 			var c: Array = [["#e9eef2", "#d5dde4"], ["#f3e9f7", "#e4d5ec"], ["#eaf5e9", "#d5e8d3"]][mini(vd, 2)]
 			for y in range(0, int(RH), 40):
@@ -142,7 +208,8 @@ func _teken() -> void:
 	var f := "_vloer_%s_%d" % [spel.kamer, vd]
 	if has_method(f):
 		call(f)
-	_teken_gevangenen()
+	if met_mensen:
+		_teken_gevangenen()
 	var slot: bool = r.get("op_slot", false)
 	# trap
 	if not slot and not r.get("geen_trap", false):
@@ -181,9 +248,16 @@ func _teken() -> void:
 		for sp in fl.plekken:
 			R(sp.p.x - 28, sp.p.y + 2, 56, 20, "#ffd23f")
 			label("€%d" % Spel.GAD[sp.i].p, sp.p.x, sp.p.y + 12)
+
+
+func _teken_speler_en_teksten() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	var r: Dictionary = spel.kamers[spel.kamer]
+	var vd := spel.vd
 	# speler
 	var o: Dictionary = spel.outfit
-	Teken.poppetje(_kamer, spel.kpos, spel.khoek, spel.kloop, o, spel.voorraad.helm > 0 and o.helm, spel.voorraad.vest > 0 and o.vest, true)
+	Teken.poppetje(_doel, spel.kpos, spel.khoek, spel.kloop, o, spel.voorraad.helm > 0 and o.helm, spel.voorraad.vest > 0 and o.vest, true)
 	var hint := spel.kamer_hint()
 	if hint != "":
 		var w := ThemeDB.fallback_font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 24
@@ -204,12 +278,48 @@ func _teken() -> void:
 		label(spel.toast, RW / 2, RH + 30, "#ffd23f", 20)
 
 
+## 3D: de teksten over het beeld heen (in schermcoördinaten).
+func _teken_ui_3d() -> void:
+	if spel == null or spel.kamer == "":
+		return
+	_doel = _ui
+	var scherm := _ui.size
+	var r: Dictionary = spel.kamers[spel.kamer]
+	# "E: ..." boven je hoofd
+	var hint := spel.kamer_hint()
+	if hint != "" and _binnen_3d.is_voor_camera(spel.kpos):
+		var p: Vector2 = _binnen_3d.naar_scherm(spel.kpos, 48)
+		var w := ThemeDB.fallback_font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 24
+		R(p.x - w / 2, p.y - 14, w, 28, "#000c")
+		label(hint, p.x, p.y, "#ffffff", 17)
+	# Namen van de medegevangenen
+	if spel.vd == 1 and r.get("op_slot", false) and spel.gevangenis != null:
+		for m in spel.gevangenen:
+			if _binnen_3d.is_voor_camera(Vector2(m.x, m.y)):
+				var p: Vector2 = _binnen_3d.naar_scherm(Vector2(m.x, m.y), 44)
+				label(m.naam, p.x, p.y, "#ffffff", 13)
+	# Naam van de verdieping, bovenin
+	var voor := {"home": "Thuis · ", "shop": "Winkel · ", "villa": "Villa Bram · ", "rhome": "Huis van Ronnie · ",
+		"bank": "Turbo Bank · ", "burgle": "Inbraak · "}
+	var titel: String = voor.get(spel.kamer, "") + spel.vd_naam()
+	var tw := ThemeDB.fallback_font.get_string_size(titel, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 28
+	R(scherm.x / 2 - tw / 2, 60, tw, 32, "#000c")
+	label(titel, scherm.x / 2, 76, "#ffffff", 18)
+	# Verdiepingen (rechts) en meldingen (onderin)
+	for k in r.floors.size():
+		R(scherm.x - 40, scherm.y / 2 + 40 - k * 26, 16, 20, "#ffd23f" if k == spel.vd else "#ffffff44")
+	if spel.toast_t > 0:
+		var w2 := ThemeDB.fallback_font.get_string_size(spel.toast, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 30
+		R(scherm.x / 2 - w2 / 2, scherm.y - 150, w2, 36, "#000c")
+		label(spel.toast, scherm.x / 2, scherm.y - 132, "#ffd23f", 20)
+
+
 func _teken_gevangenen() -> void:
 	if spel.vd != 1 or not spel.kamers[spel.kamer].get("op_slot", false) or spel.gevangenis == null:
 		return
 	for m in spel.gevangenen:
 		var o := {"shirt": m.kleur, "pants": "#2b2b3a", "hair": "#3a2a1a", "hat": "geen"}
-		Teken.poppetje(_kamer, Vector2(m.x, m.y), m.a, m.loop, o)
+		Teken.poppetje(_doel, Vector2(m.x, m.y), m.a, m.loop, o)
 		label(m.naam, m.x, m.y - 18, "#ffffff", 11)
 	if spel.kamer == "islecell" and spel.bal_houder < spel.gevangenen.size():
 		var m: Dictionary = spel.gevangenen[spel.bal_houder]
@@ -316,7 +426,7 @@ func _vloer_shop_2() -> void:
 	for j in 3:
 		var X := RW - 170 + j * 50
 		AF(X, 46, 20, PI, 0, ["#e8412c", "#7dff8a", "#c77dff"][j])
-		_kamer.draw_polyline(PackedVector2Array([Vector2(X - 20, 46), Vector2(X, 62), Vector2(X + 20, 46)]), Teken.RAND, 2)
+		_doel.draw_polyline(PackedVector2Array([Vector2(X - 20, 46), Vector2(X, 62), Vector2(X + 20, 46)]), Teken.RAND, 2)
 	label("Parachutes", RW - 115, 88)
 	groot("VEILIG AVONTUUR", RW / 2 + 40, RH / 2 + 40, "#ffd23f", 24)
 
@@ -390,13 +500,13 @@ func _vloer_escape_0() -> void:
 			s -= h
 			if s < w: return Vector2(20 + w - s, 20 + h)
 			return Vector2(20, 20 + h - (s - w))
-		_kamer.draw_line(omtrek.call(t0), omtrek.call(t1), Color("#d1d5db"), 5)
+		_doel.draw_line(omtrek.call(t0), omtrek.call(t1), Color("#d1d5db"), 5)
 	E(48, 48, 22, 16, "#1d0f05"); label("Gat in het hek", 90, 92)
 	box(RW - 90, RH / 2 - 40, 60, 80, "#4b5563"); R(RW - 70, RH / 2 - 20, 20, 20, "#ffd23f"); label("Wachttoren", RW - 60, RH / 2 + 56)
 	var sw := sin(Time.get_ticks_msec() / 900.0)
 	var licht: PackedVector2Array = Teken.boog(Vector2(RW - 60, RH / 2), 320, PI + sw * 0.5 - 0.25, PI + sw * 0.5 + 0.25, 10)
 	licht.append(Vector2(RW - 60, RH / 2))
-	_kamer.draw_colored_polygon(licht, Color("#fff3a055"))
+	_doel.draw_colored_polygon(licht, Color("#fff3a055"))
 	box(200, 60, 40, 40, "#9ca3af"); label("Kist", 220, 112)
 	if spel.missie == null or spel.missie.st < 2:
 		_ronnie(330, 200)
@@ -504,13 +614,13 @@ func _vloer_rcshop_0() -> void:
 		var x := 170 + i * 150 + sin(t + i) * 8
 		var y := 36 + cos(t * 1.3 + i) * 3
 		L(x, 0, x, y, "#0006", 1)
-		Teken.vliegtuig(_kamer, Vector2(x, y + 8), PI / 2 + sin(t + i) * 0.3, Color(m.c), 0, false, 0.35)
+		Teken.vliegtuig(_doel, Vector2(x, y + 8), PI / 2 + sin(t + i) * 0.3, Color(m.c), 0, false, 0.35)
 	box(RW / 2 - 160, 56, 320, 50, "#a16207"); R(RW / 2 - 150, 62, 300, 10, "#fde68a")
 	C(RW / 2 + 120, 46, 13, "#0e7490"); C(RW / 2 + 120, 40, 8, "#f2c49b"); label("Ruud", RW / 2 + 150, 40, "#fff")
 	for x in [40.0, RW - 110]:
 		box(x, 150, 70, 170, "#bfe3fa", "#1e3a5f")
 		for i in 3:
-			Teken.vliegtuig(_kamer, Vector2(x + 35, 186 + i * 50), -PI / 2, Color(Spel.RCM[i].c), 0, false, 0.3)
+			Teken.vliegtuig(_doel, Vector2(x + 35, 186 + i * 50), -PI / 2, Color(Spel.RCM[i].c), 0, false, 0.3)
 	R(RW / 2 - 130, RH - 180, 260, 40, "#000a")
 	label("Je hebt nog geen RC-vliegtuig" if spel.rc_keuze < 0 else "Jouw vliegtuig: " + Spel.RCM[spel.rc_keuze].n, RW / 2, RH - 160, "#fff", 14)
 

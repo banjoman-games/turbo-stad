@@ -203,7 +203,14 @@ func _kamer_tik() -> void:
 	spel_min += 1.0 / 60
 	var sp := 3.0 if in_turbo else 2.1
 	var m := Vector2(in_stuur, (1.0 if in_rem else 0.0) - (1.0 if in_gas else 0.0))
-	if m.length() > 0:
+	if besturing_3d:
+		# In 3D stuur je als buiten: links/rechts draaien, gas vooruit, rem achteruit
+		khoek += in_stuur * 0.06
+		var vooruit := (1.0 if in_gas else 0.0) - (0.6 if in_rem else 0.0)
+		m = Vector2.from_angle(khoek) * vooruit
+		if vooruit != 0 or in_stuur != 0:
+			kloop += sp
+	elif m.length() > 0:
 		m = m.normalized()
 		khoek = m.angle()
 		kloop += sp
