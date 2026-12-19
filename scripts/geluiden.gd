@@ -21,6 +21,7 @@ var _motor: AudioStreamPlayer
 var _banden: AudioStreamPlayer
 var _sirene: AudioStreamPlayer
 var _rotor: AudioStreamPlayer
+var _regen: AudioStreamPlayer
 var _losse: Array[AudioStreamPlayer] = []
 var _los_i := 0
 var _taak := -1                      ## WorkerThreadPool-taak die de geluiden uitrekent
@@ -38,6 +39,7 @@ func _ready() -> void:
 	_banden = _maak_speler()
 	_sirene = _maak_speler()
 	_rotor = _maak_speler()
+	_regen = _maak_speler()
 	for i in 4:
 		_losse.append(_maak_speler())
 	# Uitrekenen in een achtergrond-thread, dan hapert het opstarten niet
@@ -83,14 +85,16 @@ func _process(delta: float) -> void:
 		_banden.stream = _wav.banden
 		_sirene.stream = _wav.sirene
 		_rotor.stream = _wav.rotor
+		_regen.stream = _wav.regen
 	if not actief or spel == null or spel.kamer != "":
-		for p in [_motor, _banden, _sirene, _rotor]:
+		for p in [_motor, _banden, _sirene, _rotor, _regen]:
 			p.stop()
 		return
 	_werk_motor_bij(delta)
 	_werk_banden_bij(delta)
 	_werk_sirene_bij()
 	_werk_gebeurtenissen_bij()
+	_zet(_regen, spel.regen * 0.35)
 
 
 ## Doorlopend geluid aan/uit zetten, met volume (0..1) en toonhoogte.
@@ -195,6 +199,7 @@ func _reken_alles() -> void:
 	r.banden = [_maak_banden(), true]
 	r.sirene = [_maak_sirene(), true]
 	r.rotor = [_maak_rotor(), true]
+	r.regen = [_maak_regen(), true]
 	r.bots = [_maak_bots(), false]
 	r.krak = [_maak_krak(), false]
 	r.boem = [_maak_boem(), false]
@@ -262,6 +267,27 @@ static func _maak_rotor() -> PackedFloat32Array:
 		var fase := float(i % periode) / periode
 		laag = laag * 0.85 + randf_range(-1, 1) * 0.15  # ruis door een filter: dof geluid
 		b[i] = laag * 3.0 * exp(-fase * 5.0) + sin(TAU * fase) * 0.15
+	return b
+
+
+## Regen: zachte ruis met af en toe een tikje van een druppel.
+## 2 seconden lang; begin en eind lopen in elkaar over, zodat je de herhaling niet hoort.
+static func _maak_regen() -> PackedFloat32Array:
+	var b := _leeg(2.0)
+	var laag := 0.0
+	for i in b.size():
+		laag = laag * 0.6 + randf_range(-1, 1) * 0.4
+		b[i] = laag * 0.5
+	for d in 90:  # daarna de druppels erbovenop
+		var i := randi() % (b.size() - 200)
+		var hard := randf_range(0.1, 0.3)
+		for k in 200:
+			b[i + k] += sin(k * 0.9) * exp(-k / 30.0) * hard
+	var n := 2000  # laatste stukje laten overvloeien in het begin
+	for k in n:
+		var t := float(k) / n
+		b[k] = b[k] * t + b[b.size() - n + k] * (1.0 - t)
+	b.resize(b.size() - n)
 	return b
 
 

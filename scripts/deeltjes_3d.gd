@@ -233,6 +233,13 @@ func _maak_nieuwe() -> void:
 		elif grond == Stad.WATER and v.length() > 0.8:
 			_spetter(spel.pos, f, z, v.length())
 
+		# Natte weg: een nevel van water achter de wielen
+		if op_weg and spel.nat > 0.3 and v.length() > 3.0:
+			for w in wielen:
+				if randf() < 0.5 * spel.nat:
+					_rook.voeg_toe(_p3(w, 0.15) + _rnd(0.1), Vector3(0, 0.7, 0) - _p3(v * 6.0) + _rnd(0.4),
+						Color(0.8, 0.85, 0.9, 0.3), randf_range(0.4, 0.7), 0.25, 1.2, 0.2)
+
 		# Turbo: vlammetjes uit de uitlaat
 		if spel.boost_actief:
 			var uitlaat: Vector2 = spel.pos - f * (maat.L * 0.55)

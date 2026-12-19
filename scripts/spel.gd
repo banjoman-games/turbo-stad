@@ -67,6 +67,7 @@ func _physics_process(_delta: float) -> void:
 	if _omkleed_pauze > 0:
 		_omkleed_pauze -= 1
 	spel_min += 1.0 / 60
+	_weer_tik()
 	if te_voet:
 		if trein_rit != null and trein_rit.fase == "rit":
 			pos = spoor_punt(trein_rit.tr.s).p

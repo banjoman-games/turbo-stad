@@ -12,6 +12,7 @@ extends Node
 var paneel: CanvasLayer
 var binnen: CanvasLayer
 var nacht: Node
+var weer_2d: CanvasLayer   ## regen en mist in 2D (scripts/weer_2d.gd)
 var muziek: Node
 var geluiden: Node   ## motor, banden, botsingen... (scripts/geluiden.gd)
 var in_3d := false
@@ -31,6 +32,10 @@ func _ready() -> void:
 	nacht.spel = spel
 	nacht.camera = camera_2d
 	add_child(nacht)
+	weer_2d = preload("res://scripts/weer_2d.gd").new()
+	weer_2d.spel = spel
+	add_child(weer_2d)
+	move_child(weer_2d, hud.get_index())  # vóór de HUD, dan regent het niet over de knoppen
 	muziek = preload("res://scripts/muziek.gd").new()
 	muziek.spel = spel
 	add_child(muziek)
@@ -97,6 +102,7 @@ func _zet_weergave(met_3d: bool) -> void:
 	spel.besturing_3d = met_3d
 	wereld_2d.visible = not met_3d
 	nacht.zet_zichtbaar(not met_3d)
+	weer_2d.zet_zichtbaar(not met_3d)
 	if met_3d and not wereld_3d.is_inside_tree():
 		add_child(wereld_3d)
 		wereld_3d.camera.make_current()

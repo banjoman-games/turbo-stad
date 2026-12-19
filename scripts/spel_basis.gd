@@ -154,6 +154,7 @@ var _tik := 0
 
 # --- politie
 var gezocht := 0           ## aantal sterren (0-5)
+var nat := 0.0             ## hoe nat de weg is (0..1), zie het weer in SpelLeven
 var kalm := 0              ## tikken dat de politie je niet heeft gezien
 var bust := 0.0            ## hoe vol de "gepakt"-balk is (0-100)
 var politie: Array[Politie] = []
@@ -358,7 +359,7 @@ func _rijd_speler() -> void:
 		sturen = 0
 	# Sturen werkt alleen als je rijdt (en andersom als je achteruit rijdt)
 	hoek += sturen * (0.055 + 0.009 * upgrades.banden) * clampf(vooruit / 3.0, -1, 1)
-	zijwaarts *= 0.82 - 0.07 * upgrades.banden  # banden houden de auto op koers
+	zijwaarts *= 0.82 - 0.07 * upgrades.banden + 0.08 * nat  # banden houden de auto op koers (op een natte weg minder)
 	var nfx := cos(hoek)
 	var nfy := sin(hoek)
 	snelheid = Vector2(nfx * vooruit - nfy * zijwaarts, nfy * vooruit + nfx * zijwaarts)

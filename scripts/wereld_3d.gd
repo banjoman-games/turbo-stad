@@ -128,9 +128,23 @@ uniform vec3 zon_dir = vec3(0.0, 1.0, 0.0);   // richting naar de zon
 uniform vec3 maan_dir = vec3(0.0, -1.0, 0.0);
 uniform float gloed = 0.0;  // 0..1: hoe sterk de zonsondergang kleurt
 uniform float nacht = 0.0;
+uniform float wolken = 0.0;  // 0 = helder, 1 = helemaal grijs (regen)
+uniform vec3 wolk_kleur : source_color = vec3(0.9, 0.92, 0.95);
 
 float toeval(vec3 p) {
 	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+}
+
+// "Value noise": vloeiende willekeurige heuvels, de basis voor wolken
+float ruis(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = toeval(vec3(i, 0.0));
+	float b = toeval(vec3(i + vec2(1.0, 0.0), 0.0));
+	float c = toeval(vec3(i + vec2(0.0, 1.0), 0.0));
+	float d = toeval(vec3(i + vec2(1.0, 1.0), 0.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
 void sky() {
@@ -160,7 +174,17 @@ void sky() {
 		float vlek = toeval(floor(d * 900.0)) * 0.15;
 		c += vec3(0.85, 0.88, 1.0) * (smoothstep(0.99955, 0.9998, m) * (1.3 - vlek)
 			+ pow(max(m, 0.0), 120.0) * 0.12) * nacht;
+		// Wolken: ruis op een plat vlak hoog boven de stad, die langzaam meedrijft
+		if (y > 0.0) {
+			vec2 uv = d.xz / (y + 0.08) * 0.7 + vec2(TIME * 0.012, TIME * 0.005);
+			float w = ruis(uv) * 0.55 + ruis(uv * 2.3) * 0.3 + ruis(uv * 5.1) * 0.15;
+			float dekking = smoothstep(0.62 - 0.4 * wolken, 0.82 - 0.2 * wolken, w);
+			dekking *= smoothstep(0.0, 0.12, y);  // vlak bij de horizon vervagen
+			c = mix(c, wolk_kleur * (0.8 + 0.35 * w), dekking * 0.92);
+		}
 	}
+	// Bewolkt: de hele lucht wordt grijzer
+	c = mix(c, wolk_kleur * mix(0.95, 0.8, clamp(y, 0.0, 1.0)), wolken * 0.75);
 	COLOR = c;
 }
 """
@@ -255,6 +279,87 @@ void fragment() {
 }
 """
 
+## De grond (wegen, stoepen, gras): de kaart als plaatje, maar als het regent wordt hij
+## donkerder en glimmender, en op de weg komen plassen die de lucht weerspiegelen.
+const GROND_SHADER := """
+shader_type spatial;
+
+uniform sampler2D kaart : filter_linear_mipmap_anisotropic;  // gewone sRGB-kleuren, zie naar_lineair
+uniform float nat = 0.0;
+uniform vec3 lucht : source_color = vec3(0.6, 0.7, 0.8);
+
+varying vec3 wpos;
+
+float toeval(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float ruis(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(toeval(i), toeval(i + vec2(1.0, 0.0)), f.x),
+		mix(toeval(i + vec2(0.0, 1.0)), toeval(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+vec3 naar_lineair(vec3 c) {
+	return mix(pow((c + vec3(0.055)) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
+}
+
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	vec3 srgb = texture(kaart, UV).rgb;
+	vec3 c = naar_lineair(srgb);
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.5;
+	if (nat > 0.0) {
+		// Plassen alleen op de weg (die is donker, dus: lage helderheid)
+		float weg = 1.0 - smoothstep(0.3, 0.42, dot(srgb, vec3(0.3, 0.55, 0.15)));
+		float r = ruis(wpos.xz * 0.3) * 0.7 + ruis(wpos.xz * 1.1) * 0.3;
+		float plas = smoothstep(0.6, 0.66, r) * weg * smoothstep(0.3, 0.9, nat);
+		float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+		c *= 1.0 - 0.3 * nat;  // nat = donkerder
+		c = mix(c, lucht * 0.6, plas * (0.35 + 0.65 * fres));
+		ROUGHNESS = mix(1.0, 0.45, nat) * (1.0 - 0.85 * plas);
+		SPECULAR = 0.5 + 0.3 * nat;
+	}
+	ALBEDO = c;
+}
+"""
+
+## Regen: duizenden dunne streepjes in een doos rond de camera. Alles gebeurt in de
+## vertex shader (vallen, en terugspringen naar boven), dus het kost geen rekenwerk in GDScript.
+## VERTEX = willekeurige plek in de doos (0..1), UV = hoek van het streepje, COLOR.a = toeval.
+const REGEN_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, cull_disabled;
+
+uniform float regen = 0.0;   // hoeveel van de streepjes zichtbaar zijn
+uniform float licht = 1.0;
+const vec3 DOOS = vec3(26.0, 16.0, 26.0);
+const vec3 VAL = vec3(1.6, -11.0, 0.6);  // meters per seconde (een beetje wind)
+
+void vertex() {
+	vec3 cam = CAMERA_POSITION_WORLD;
+	vec3 p = VERTEX * DOOS + VAL * TIME;
+	p = mod(p - cam + DOOS * 0.5, DOOS) + cam - DOOS * 0.5;  // altijd rond de camera
+	vec3 rechts = normalize(INV_VIEW_MATRIX[0].xyz);
+	p += rechts * (UV.x - 0.5) * 0.025 + normalize(VAL) * UV.y * 0.7;
+	if (COLOR.a > regen) {
+		p = vec3(0.0, -1000.0, 0.0);  // dit streepje doet nu niet mee
+	}
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0);
+}
+
+void fragment() {
+	ALBEDO = vec3(0.75, 0.8, 0.9) * licht;
+	ALPHA = 0.32 * (1.0 - UV.y * 0.6);
+}
+"""
+
 @export var spel: Spel
 
 var camera: Camera3D
@@ -287,6 +392,10 @@ var _env: Environment
 var _lucht: ShaderMaterial             ## de lucht (zie LUCHT_SHADER)
 var _water_mat: ShaderMaterial        ## zee en vijvers (zie WATER_SHADER)
 var _lucht_uur := -99.0               ## voor welk uur de lucht het laatst is bijgewerkt
+var _lucht_weer := -1.0               ## en voor welk weer
+var _grond_mat: ShaderMaterial        ## zie GROND_SHADER
+var _regen_mat: ShaderMaterial        ## zie REGEN_SHADER
+var _regen: MeshInstance3D
 var _koplamp: OmniLight3D
 var _gevel_mat: ShaderMaterial       ## muren met ramen (zie GEVEL_SHADER)
 var _lamp_mat: StandardMaterial3D    ## de kapjes van de lantaarnpalen
@@ -732,12 +841,13 @@ func _maak_grond() -> void:
 	_teken_circuit_in(img)
 	img.generate_mipmaps()
 
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = ImageTexture.create_from_image(img)
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	mat.roughness = 1.0
+	_grond_mat = ShaderMaterial.new()
+	_grond_mat.shader = Shader.new()
+	_grond_mat.shader.code = GROND_SHADER
+	_grond_mat.set_shader_parameter("kaart", ImageTexture.create_from_image(img))
 	var grootte := N * T * S
-	_vlak(Vector2(grootte, grootte), Vector3(grootte / 2, 0, grootte / 2), mat)
+	_vlak(Vector2(grootte, grootte), Vector3(grootte / 2, 0, grootte / 2), _grond_mat)
+	_maak_regen()
 	# Strand en zee
 	var zand := StandardMaterial3D.new()
 	zand.albedo_color = Color("#f0d9a0")
@@ -749,6 +859,33 @@ func _maak_grond() -> void:
 	_water_mat.set_shader_parameter("midden", Vector2(grootte / 2, grootte / 2))
 	_water_mat.set_shader_parameter("kust", (grootte + 28 * S) / 2)
 	_vlak(Vector2(3000, 3000), Vector3(grootte / 2, -0.15, grootte / 2), _water_mat)
+
+
+## Regen: 2500 streepjes met elk 4 hoekpunten (zie REGEN_SHADER).
+func _maak_regen() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 0
+	for i in 2500:
+		var plek := Vector3(randf(), randf(), randf())
+		var kans := randf()
+		for hoek in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+			st.set_uv(hoek)
+			st.set_color(Color(1, 1, 1, kans))
+			st.add_vertex(plek)
+		for k in [0, 1, 2, 0, 2, 3]:
+			st.add_index(n + k)
+		n += 4
+	_regen_mat = ShaderMaterial.new()
+	_regen_mat.shader = Shader.new()
+	_regen_mat.shader.code = REGEN_SHADER
+	_regen = MeshInstance3D.new()
+	_regen.mesh = st.commit()
+	_regen.material_override = _regen_mat
+	_regen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_regen.custom_aabb = AABB(Vector3(-5000, -5000, -5000), Vector3(10000, 10000, 10000))  # nooit wegknippen
+	_regen.visible = false
+	add_child(_regen)
 
 
 func _vlak(maat: Vector2, plek: Vector3, mat: Material) -> void:
@@ -1342,9 +1479,18 @@ func _poppetje_mesh_kort(o: Dictionary) -> Mesh:
 func _werk_dag_nacht_bij() -> void:
 	var dk := spel.donker()
 	var uur := fmod(spel.spel_min, 1440) / 60.0
-	if absf(uur - _lucht_uur) > 0.02:  # de lucht hoeft niet elk beeldje opnieuw
+	var weer_nu: float = spel.bewolking + spel.regen * 2.0 + spel.mist * 4.0
+	# De lucht hoeft niet elk beeldje opnieuw: alleen als de klok of het weer genoeg veranderd is
+	if absf(uur - _lucht_uur) > 0.02 or absf(weer_nu - _lucht_weer) > 0.02:
 		_lucht_uur = uur
+		_lucht_weer = weer_nu
 		_werk_lucht_bij(uur, dk)
+	# Regen en natte grond (goedkoop, dus wel elk beeldje)
+	var regen: float = spel.regen if spel.kamer == "" else 0.0
+	_regen.visible = regen > 0.01
+	_regen_mat.set_shader_parameter("regen", regen)
+	_regen_mat.set_shader_parameter("licht", 1.0 - 0.6 * dk)
+	_grond_mat.set_shader_parameter("nat", spel.nat)
 	_env.ambient_light_energy = 0.5 - 0.35 * dk
 	# Te voet een lampje om je heen, in een auto een echte koplampbundel
 	var in_auto := not spel.te_voet and not Spel.is_lucht(spel.soort) and spel.gevangenis == null
@@ -1383,13 +1529,13 @@ func _werk_lucht_bij(uur: float, dk: float) -> void:
 		# Overdag schijnt het licht vanuit de zon; laag bij de horizon niet te plat (lange schaduwen)
 		_zon.rotation = Vector3(-maxf(zon_hoogte, deg_to_rad(14)), zon_draai, 0)
 		_zon.light_color = Color("#fff4e0").lerp(Color("#ffa060"), gloed)
-		_zon.light_energy = 0.8 - 0.7 * dk
-		_zon.shadow_enabled = true
+		_zon.light_energy = (0.8 - 0.7 * dk) * (1.0 - 0.65 * spel.bewolking)
+		_zon.shadow_enabled = spel.bewolking < 0.85  # bij zware bewolking geen schaduw (scheelt ook rekenwerk)
 	else:
 		# 's Nachts geeft de maan een zwak blauw licht, zonder schaduw (scheelt rekenwerk)
 		_zon.rotation = Vector3(-maxf(maan_hoogte, deg_to_rad(25)), maan_draai, 0)
 		_zon.light_color = Color("#9fb4ff")
-		_zon.light_energy = 0.12
+		_zon.light_energy = 0.12 * (1.0 - 0.8 * spel.bewolking)
 		_zon.shadow_enabled = false
 
 	var horizon := Color("#9fcdee").lerp(Color("#0b1030"), dk).lerp(oranje, gloed * 0.75)
@@ -1402,7 +1548,18 @@ func _werk_lucht_bij(uur: float, dk: float) -> void:
 	_lucht.set_shader_parameter("zon_dir", zon_dir)
 	_lucht.set_shader_parameter("maan_dir", maan_dir)
 	_lucht.set_shader_parameter("nacht", dk)
+	# Wolken: wit overdag, oranje bij zonsondergang, donker 's nachts, grijs bij regen
+	var wolk := Color("#eef2f7").lerp(Color("#ffb486"), gloed * 0.7).lerp(Color("#1a2035"), dk)
+	wolk = wolk.lerp(wolk.darkened(0.45), spel.regen)
+	_lucht.set_shader_parameter("wolken", spel.bewolking)
+	_lucht.set_shader_parameter("wolk_kleur", wolk)
+	# Mist en regen: de fog wordt dikker en grijzer
+	var grijs := Color("#b8c0c8").lerp(Color("#20242c"), dk)
+	horizon = horizon.lerp(grijs, clampf(spel.mist + spel.regen * 0.6, 0, 1))
+	_env.fog_density = 0.004 + 0.06 * spel.mist + 0.01 * spel.regen
+	_env.fog_sky_affect = 0.3 + 0.7 * spel.mist
 	_env.fog_light_color = horizon
+	_grond_mat.set_shader_parameter("lucht", horizon)
 	_water_mat.set_shader_parameter("lucht", horizon.lerp(top, 0.3))
 	_water_mat.set_shader_parameter("nacht", dk)
 

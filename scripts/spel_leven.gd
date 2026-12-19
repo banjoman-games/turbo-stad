@@ -56,12 +56,62 @@ var _rugtas_keuze := -1
 var _omkleed_pauze := 0
 var toeter_t := 0
 
+## Het weer: wisselt vanzelf elke paar speluren. De weergaven lezen regen, mist en
+## bewolking (allemaal 0..1) en die schuiven langzaam naar het doel, zodat het
+## niet ineens begint te gieten.
+const WEER_SOORTEN := {
+	#            kans, bewolking, regen, mist
+	"helder":   [0.45, 0.0, 0.0, 0.0],
+	"bewolkt":  [0.25, 0.75, 0.0, 0.0],
+	"regen":    [0.2, 1.0, 1.0, 0.25],
+	"mist":     [0.1, 0.5, 0.0, 1.0],
+}
+var weer := "helder"
+var weer_t := 0.0             ## speluren tot het weer weer wisselt
+var bewolking := 0.0
+var regen := 0.0
+var mist := 0.0
+
 
 func _init() -> void:
 	super()
 	# De klok begint op de echte tijd van nu, net als in het origineel
 	var nu := Time.get_time_dict_from_system()
 	spel_min = nu.hour * 60 + nu.minute
+	weer_t = randf_range(1.0, 3.0)  # eerst nog even helder
+
+
+## Elke tik: het weer langzaam naar het doel laten schuiven, en af en toe wisselen.
+func _weer_tik() -> void:
+	weer_t -= 1.0 / 3600.0  # 1 tik = 1/60 spelminuut
+	if weer_t <= 0:
+		zet_weer(_kies_weer())
+	var doel: Array = WEER_SOORTEN[weer]
+	var stap := 1.0 / 1800.0  # in ~30 seconden van helemaal niets naar helemaal vol
+	bewolking = move_toward(bewolking, doel[1], stap)
+	regen = move_toward(regen, doel[2], stap)
+	mist = move_toward(mist, doel[3], stap)
+	# De weg wordt snel nat en droogt langzaam op
+	nat = move_toward(nat, 1.0 if regen > 0.3 else 0.0, stap if regen > 0.3 else stap / 4.0)
+
+
+func _kies_weer() -> String:
+	var r := randf()
+	for k in WEER_SOORTEN:
+		r -= WEER_SOORTEN[k][0]
+		if r <= 0 and k != weer:
+			return k
+	return "helder"
+
+
+## Zet het weer (ook handig om te testen). Het duurt 2 tot 5 speluren.
+func zet_weer(soort: String) -> void:
+	if soort == "regen" and weer != "regen":
+		melding.emit("Het begint te regenen! De weg wordt glad.")
+	elif soort == "mist" and weer != "mist":
+		melding.emit("Er komt mist opzetten...")
+	weer = soort
+	weer_t = randf_range(2.0, 5.0)
 
 
 ## Hoe donker is het? 0 = dag, 1 = nacht (met schemer ertussen).
