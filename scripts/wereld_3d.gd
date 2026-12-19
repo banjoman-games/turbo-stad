@@ -79,6 +79,42 @@ void fragment() {
 }
 """
 
+## Lampjes van auto's: de kleur komt uit het model, 's nachts gaan ze gloeien.
+## Een alpha van 0.5 in de vertex color betekent "altijd aan" (zwaailichten).
+const AUTOLAMP_SHADER := """
+shader_type spatial;
+
+uniform float nacht = 0.0;
+
+vec3 naar_lineair(vec3 c) {
+	return mix(pow((c + vec3(0.055)) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
+}
+
+void fragment() {
+	vec3 c = naar_lineair(COLOR.rgb);
+	ALBEDO = c;
+	ROUGHNESS = 0.3;
+	float altijd = step(COLOR.a, 0.75);
+	EMISSION = c * mix(0.1 + 3.0 * nacht, 2.5, altijd);
+}
+"""
+
+## Lichtbundel van koplampen op de weg (nep-licht, net als de lantaarnvlekken).
+## UV.x loopt van de auto (0) naar het einde van de bundel (1), UV.y dwars erover.
+const BUNDEL_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled, cull_disabled;
+
+uniform float nacht = 0.0;
+
+void fragment() {
+	float midden = 1.0 - abs(UV.y * 2.0 - 1.0);
+	float a = pow(1.0 - UV.x, 1.4) * smoothstep(0.0, 0.7, midden) * smoothstep(0.0, 0.1, UV.x);
+	ALBEDO = vec3(1.0, 0.93, 0.72) * 0.7;
+	ALPHA = a * nacht;
+}
+"""
+
 @export var spel: Spel
 
 var camera: Camera3D
@@ -114,6 +150,9 @@ var _gevel_mat: ShaderMaterial       ## muren met ramen (zie GEVEL_SHADER)
 var _lamp_mat: StandardMaterial3D    ## de kapjes van de lantaarnpalen
 var _poel_mat: ShaderMaterial        ## de lichtvlekken onder de lantaarns
 var _lampen: MeshInstance3D
+var _autolamp_mat: ShaderMaterial    ## koplampen, achterlichten en zwaailichten
+var _bundel_mat: ShaderMaterial      ## lichtbundels van koplampen op de weg
+var _koplamp_spot: SpotLight3D       ## echte koplamp van jouw auto ('s nachts)
 var _poelen: MeshInstance3D
 var _poppetje_sleutel := ""
 
@@ -230,7 +269,6 @@ func _werk_geparkeerd_bij() -> void:
 		lijst.append(spel.mijn_auto)
 	while _geparkeerd_modellen.size() < lijst.size():
 		var mi := MeshInstance3D.new()
-		mi.material_override = _kleur_mat
 		add_child(mi)
 		_geparkeerd_modellen.append(mi)
 	for i in _geparkeerd_modellen.size():
@@ -280,6 +318,10 @@ func _volg_camera(delta: float) -> void:
 		camera.position = camera.position.lerp(doel, 1.0 - pow(0.8, delta * 60))
 	camera.look_at(naar_3d(p, alt + 12))
 	_koplamp.position = naar_3d(p + Vector2.from_angle(a) * 60, alt + 40)
+	# In een auto schijnt de koplamp vooruit en een beetje omlaag
+	var voor := Vector2.from_angle(a)
+	_koplamp_spot.position = naar_3d(p + voor * 18, alt + 14)
+	_koplamp_spot.look_at(naar_3d(p + voor * 220, alt), Vector3.UP)
 
 
 # ------------------------------------------------------------------ bouwstenen
@@ -308,6 +350,14 @@ func _cilinder_arrays(onder: float, boven: float, hoogte: float, zijden := 10) -
 	c.radial_segments = zijden
 	c.rings = 1
 	return c.get_mesh_arrays()
+
+
+## Maakt het model af en geeft het het gewone kleurenmateriaal mee.
+## Dan heeft de MeshInstance geen material_override nodig, en kan een model
+## ook delen met een ander materiaal hebben (zoals de lampjes van auto's).
+func _commit(st: SurfaceTool) -> ArrayMesh:
+	st.set_material(_kleur_mat)
+	return st.commit()
 
 
 func _maak_mesh_instance(st: SurfaceTool) -> MeshInstance3D:
@@ -404,6 +454,12 @@ func _maak_materialen() -> void:
 	sh2.code = POEL_SHADER
 	_poel_mat = ShaderMaterial.new()
 	_poel_mat.shader = sh2
+	_autolamp_mat = ShaderMaterial.new()
+	_autolamp_mat.shader = Shader.new()
+	_autolamp_mat.shader.code = AUTOLAMP_SHADER
+	_bundel_mat = ShaderMaterial.new()
+	_bundel_mat.shader = Shader.new()
+	_bundel_mat.shader.code = BUNDEL_SHADER
 	_lamp_mat = StandardMaterial3D.new()
 	_lamp_mat.albedo_color = Color("#d8d4c8")
 	_lamp_mat.emission_enabled = true
@@ -455,6 +511,13 @@ func _maak_omgeving() -> void:
 	_koplamp.omni_range = 520 * S
 	_koplamp.light_energy = 0
 	add_child(_koplamp)
+	_koplamp_spot = SpotLight3D.new()
+	_koplamp_spot.light_color = Color("#fff2c0")
+	_koplamp_spot.spot_range = 360 * S
+	_koplamp_spot.spot_angle = 32
+	_koplamp_spot.spot_attenuation = 0.6
+	_koplamp_spot.light_energy = 0
+	add_child(_koplamp_spot)
 
 
 func _maak_grond() -> void:
@@ -585,11 +648,9 @@ func _maak_voertuigen() -> void:
 	for c in spel.autos:
 		var mi := MeshInstance3D.new()
 		mi.mesh = _auto_mesh(c.type, c.kleur, false)
-		mi.material_override = _kleur_mat
 		add_child(mi)
 		_auto_modellen.append(mi)
 	_speler_model = MeshInstance3D.new()
-	_speler_model.material_override = _kleur_mat
 	add_child(_speler_model)
 	_poppetje = MeshInstance3D.new()
 	_poppetje.mesh = _poppetje_mesh(Color("#e8412c"), Color("#2b2b3a"), Color("#5a3a1a"))
@@ -614,8 +675,11 @@ func _maak_voertuigen() -> void:
 ## Bouwt een auto uit blokjes, als één model. De voorkant wijst naar +x.
 ## Auto's met hetzelfde type en dezelfde kleur delen hetzelfde model.
 ## politie: -1 = gewone auto, 0 of 1 = politieauto (de twee standen van het zwaailicht).
-func _auto_mesh(type: String, kleur: Color, speler: bool, politie := -1) -> Mesh:
-	var sleutel := "%s %s %s %d" % [type, kleur.to_html(), speler, politie]
+## lichten: false voor wrakken (die hebben geen werkende lampen meer).
+## Het model heeft drie delen: de carrosserie, de lampjes (gloeien 's nachts)
+## en de lichtbundel van de koplampen op de weg.
+func _auto_mesh(type: String, kleur: Color, speler: bool, politie := -1, lichten := true) -> Mesh:
+	var sleutel := "%s %s %s %d %s" % [type, kleur.to_html(), speler, politie, lichten]
 	if _auto_meshes.has(sleutel):
 		return _auto_meshes[sleutel]
 
@@ -625,8 +689,13 @@ func _auto_mesh(type: String, kleur: Color, speler: bool, politie := -1) -> Mesh
 	var h: float = AUTO_HOOGTE[type]
 	var z := 4.0  # hoogte van de bodem boven de weg
 	var raam := Color("#1b2a3a")
+	var zwart := Color("#25282e")
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lampen := SurfaceTool.new()
+	lampen.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var met_cabine: bool = type in ["sedan", "sport", "taxi"]
+	var cl := l * 0.5
 
 	if type == "truck":
 		_doos(st, Vector3(l - 15, h + 6, w), Color("#d9dde3"), Vector3(-7.5, z + (h + 6) / 2, 0))
@@ -634,41 +703,73 @@ func _auto_mesh(type: String, kleur: Color, speler: bool, politie := -1) -> Mesh
 		_doos(st, Vector3(2, h * 0.45, w - 4), raam, Vector3(l / 2, z + h * 0.7, 0))
 	else:
 		_doos(st, Vector3(l, h, w), kleur, Vector3(0, z + h / 2, 0))
-		if type == "bus" or type == "van":
+		if not met_cabine:
 			_doos(st, Vector3(l + 0.5, h * 0.3, w + 0.5), raam, Vector3(0, z + h * 0.72, 0))  # ramen rondom
 		else:
-			var cl := l * 0.5
 			_doos(st, Vector3(cl, 7, w - 3), raam, Vector3(-2, z + h + 3.5, 0))      # cabine
 			_doos(st, Vector3(cl - 4, 1.5, w - 3), kleur, Vector3(-3, z + h + 7.5, 0))  # dak
+			for kant in [-1, 1]:  # spiegels
+				_doos(st, Vector3(2, 2, 2.5), kleur.darkened(0.2), Vector3(cl / 2 - 3, z + h + 1, kant * (w / 2 + 1)))
 		if type == "taxi":
-			_doos(st, Vector3(5, 4, 9), Color.WHITE, Vector3(-3, z + h + 10, 0))
+			_doos(lampen, Vector3(5, 4, 9), Color("#fff4c4"), Vector3(-3, z + h + 10, 0))
 		if type == "sport":
 			_doos(st, Vector3(3, 2, w), Color("#111111"), Vector3(-l / 2 + 1, z + h + 4, 0))
 		if speler:
 			_doos(st, Vector3(l + 0.2, h + 0.2, 4), Color.WHITE, Vector3(0, z + h / 2, 0))  # racestreep
 
-	# Koplampen en achterlichten
-	for kant in [-1, 1]:
-		_doos(st, Vector3(1, 3, 4), Color("#fffbd0"), Vector3(l / 2, z + h * 0.6, kant * (w / 2 - 4)))
-		_doos(st, Vector3(1, 3, 4), Color("#ff4040"), Vector3(-l / 2, z + h * 0.6, kant * (w / 2 - 4)))
+	# Bumpers, grille en kenteken (geel, zoals in Nederland)
+	_doos(st, Vector3(2, 2.5, w + 0.6), zwart, Vector3(l / 2 + 0.5, z + 1, 0))
+	_doos(st, Vector3(2, 2.5, w + 0.6), zwart, Vector3(-l / 2 - 0.5, z + 1, 0))
+	_doos(st, Vector3(0.6, h * 0.3, maxf(4, w - 14)), zwart, Vector3(l / 2 + 0.1, z + h * 0.45, 0))
+	_doos(st, Vector3(0.5, 2.5, 7), Color("#f2c400"), Vector3(-l / 2 - 0.2, z + 3.8, 0))
 
-	# Vier wielen (een cilinder die op zijn kant ligt)
+	# Koplampen en achterlichten (in het lampen-deel, zodat ze 's nachts gloeien)
+	var voor_kleur := Color("#fffbd0") if lichten else Color("#55555a")
+	var achter_kleur := Color("#ff3030") if lichten else Color("#55555a")
+	for kant in [-1, 1]:
+		_doos(lampen, Vector3(1, 3, 4), voor_kleur, Vector3(l / 2, z + h * 0.6, kant * (w / 2 - 4)))
+		_doos(lampen, Vector3(1, 3, 4), achter_kleur, Vector3(-l / 2, z + h * 0.6, kant * (w / 2 - 4)))
+
+	# Vier wielen (een cilinder die op zijn kant ligt) met wieldoppen
 	var wiel := _cilinder_arrays(4, 4, 3, 10)
+	var dop := _cilinder_arrays(2, 2, 0.6, 8)
 	var op_zijn_kant := Basis(Vector3.RIGHT, PI / 2)
 	for wx in [-l / 2 + 8, l / 2 - 8]:
 		for wz in [-w / 2, w / 2]:
 			_voeg_toe(st, wiel, Color("#1a1a1a"), Transform3D(op_zijn_kant, Vector3(wx, 4, wz) * S))
+			_voeg_toe(st, dop, Color("#c0c4ca"), Transform3D(op_zijn_kant, Vector3(wx, 4, wz + signf(wz) * 1.6) * S))
 
 	if politie >= 0:
-		var rood := Color("#ff2020")
-		var blauw := Color("#2060ff")
+		var rood := Color(1, 0.13, 0.13, 0.5)   # alpha 0.5 = altijd fel
+		var blauw := Color(0.13, 0.38, 1, 0.5)
 		_doos(st, Vector3(l * 0.6, 3, w + 0.4), Color("#1f3f8f"), Vector3(0, z + h * 0.5, 0))     # blauwe streep
-		_doos(st, Vector3(4, 2.5, 7), rood if politie == 0 else blauw, Vector3(-3, z + h + 9.5, -4))  # zwaailicht
-		_doos(st, Vector3(4, 2.5, 7), blauw if politie == 0 else rood, Vector3(-3, z + h + 9.5, 4))
+		_doos(lampen, Vector3(4, 2.5, 7), rood if politie == 0 else blauw, Vector3(-3, z + h + 9.5, -4))  # zwaailicht
+		_doos(lampen, Vector3(4, 2.5, 7), blauw if politie == 0 else rood, Vector3(-3, z + h + 9.5, 4))
 
-	var mesh := st.commit()
+	var mesh := _commit(st)
+	lampen.set_material(_autolamp_mat)
+	lampen.commit(mesh)
+	if lichten:
+		_voeg_bundel_toe(mesh, l, w)
 	_auto_meshes[sleutel] = mesh
 	return mesh
+
+
+## Een plat trapezium op de weg voor de auto: de lichtbundel van de koplampen.
+func _voeg_bundel_toe(mesh: ArrayMesh, l: float, w: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var x0 := l / 2 + 1
+	var x1 := x0 + 170.0
+	var y := 1.2
+	# Vier hoeken met hun UV: smal bij de auto, breed aan het eind
+	var punten := [Vector3(x0, y, -w / 2 + 2), Vector3(x1, y, -w / 2 - 40), Vector3(x1, y, w / 2 + 40), Vector3(x0, y, w / 2 - 2)]
+	var uvs := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+	for i: int in [0, 1, 2, 0, 2, 3]:
+		st.set_uv(uvs[i])
+		st.add_vertex(punten[i] * S)
+	st.set_material(_bundel_mat)
+	st.commit(mesh)
 
 
 ## Een poppetje van blokjes (ongeveer 1,9 meter lang). Het kijkt langs +x.
@@ -697,7 +798,7 @@ func _poppetje_mesh(shirt: Color, broek: Color, haar: Color, deel := 0) -> Mesh:
 			_doos(st, stuk[0], Color.WHITE, stuk[2])
 		elif deel == 0 or (deel == 2 and not is_shirt):
 			_doos(st, stuk[0], stuk[1], stuk[2])
-	return st.commit()
+	return _commit(st)
 
 
 func _maak_voetgangers() -> void:
@@ -810,7 +911,6 @@ func _werk_politie_bij() -> void:
 	var alle: Array = spel.politie + spel.npc_politie
 	_pool(_politie_modellen, alle.size(), func():
 		var mi := MeshInstance3D.new()
-		mi.material_override = _kleur_mat
 		return mi)
 	var flits := int(Time.get_ticks_msec() / 250.0) % 2
 	for i in alle.size():
@@ -925,7 +1025,7 @@ func _vliegtuig_mesh(kleur: Color, politie: bool) -> Mesh:
 	_doos(st, Vector3(8, 10, 3), kleur if not politie else Color("#1f3f8f"), Vector3(-24, 13, 0))
 	_doos(st, Vector3(8, 2, 20), kleur if not politie else Color("#1f3f8f"), Vector3(-24, 8, 0))
 	_doos(st, Vector3(8, 5, 8), Color("#1b2a3a"), Vector3(14, 11, 0))
-	var mesh := st.commit()
+	var mesh := _commit(st)
 	_auto_meshes[sleutel] = mesh
 	return mesh
 
@@ -943,7 +1043,7 @@ func _heli_mesh(kleur: Color) -> Mesh:
 	_doos(st, Vector3(4, 1.5, 70), Color("#1d0f05"), Vector3(0, 18, 0))
 	_doos(st, Vector3(24, 2, 2), Color("#1d0f05"), Vector3(0, 1, -8))
 	_doos(st, Vector3(24, 2, 2), Color("#1d0f05"), Vector3(0, 1, 8))
-	var mesh := st.commit()
+	var mesh := _commit(st)
 	_auto_meshes[sleutel] = mesh
 	return mesh
 
@@ -955,7 +1055,7 @@ func _blok_mesh(sleutel: String, delen: Array) -> Mesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for d in delen:
 		_doos(st, d[0], d[1], d[2])
-	var mesh := st.commit()
+	var mesh := _commit(st)
 	_auto_meshes[sleutel] = mesh
 	return mesh
 
@@ -966,7 +1066,6 @@ func _zet(sleutel: String, mesh: Mesh, p: Vector2, hoek := 0.0, hoogte := 0.0) -
 	var mi: MeshInstance3D = _pool_3d.get(sleutel)
 	if mi == null:
 		mi = MeshInstance3D.new()
-		mi.material_override = _kleur_mat
 		add_child(mi)
 		_pool_3d[sleutel] = mi
 	mi.mesh = mesh
@@ -998,7 +1097,7 @@ func _werk_extra_bij() -> void:
 	for i in spel.wrakken.size():
 		var w: Dictionary = spel.wrakken[i]
 		if dichtbij.call(w.pos):
-			_zet("wrak%d" % i, _auto_mesh(w.type, Color("#3a3a3a"), false), w.pos, w.hoek)
+			_zet("wrak%d" % i, _auto_mesh(w.type, Color("#3a3a3a"), false, -1, false), w.pos, w.hoek)
 	if spel.race != null:
 		for i in spel.race.rs.size():
 			var o: Dictionary = spel.race.rs[i]
@@ -1054,7 +1153,14 @@ func _werk_dag_nacht_bij() -> void:
 	_lucht.sky_horizon_color = lucht
 	_lucht.ground_horizon_color = lucht
 	_env.fog_light_color = lucht
-	_koplamp.light_energy = dk * 1.6
+	# Te voet een lampje om je heen, in een auto een echte koplampbundel
+	var in_auto := not spel.te_voet and not Spel.is_lucht(spel.soort) and spel.gevangenis == null
+	_koplamp.light_energy = 0.0 if in_auto else dk * 1.6
+	_koplamp.visible = dk > 0 and not in_auto
+	_koplamp_spot.light_energy = dk * 6.0 if in_auto else 0.0
+	_koplamp_spot.visible = dk > 0 and in_auto
+	_autolamp_mat.set_shader_parameter("nacht", dk)
+	_bundel_mat.set_shader_parameter("nacht", dk)
 	_gevel_mat.set_shader_parameter("nacht", dk)
 	_poel_mat.set_shader_parameter("nacht", dk)
 	_lamp_mat.emission_energy_multiplier = 4.0 * dk
