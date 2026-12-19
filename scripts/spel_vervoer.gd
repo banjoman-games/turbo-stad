@@ -70,6 +70,12 @@ var bezorgbus = null                   ## Dictionary: x, y, a, pad, k, lading, w
 var rit = null                         ## taxirit: p (Ped), doel, t, lim, afstand, plek
 var _roep_t := 300
 
+## Bewakers op het militaire vliegveld: pos, thuis, hoek, t (tikken tot de volgende ballon), loop
+var bewakers: Array[Dictionary] = []
+var _alarm := 0                        ## tikken dat de bewakers nog achter je aan zitten
+var _ooit_geraakt := false
+const BEWAKER_OUTFIT := {"shirt": "#4b5a2a", "pants": "#3a4a22", "hair": "#1d0f05", "hat": "pet"}
+
 
 func _init() -> void:
 	super()
@@ -80,6 +86,19 @@ func _init() -> void:
 	geparkeerd.append({"pos": HELIPLATFORMS[1], "hoek": -PI / 2, "type": "sedan", "kleur": Color("#3070ff"), "soort": "heli", "hp": 100, "steel": true})
 	geparkeerd.append({"pos": Vector2(77 * T, 53 * T + 20), "hoek": 0.0, "type": "sedan", "kleur": Color("#ffd23f"), "soort": "vliegtuig", "hp": 100, "steel": true})
 	geparkeerd.append({"pos": Vector2(79 * T, 53 * T + 20), "hoek": PI, "type": "sedan", "kleur": Color("#27ae60"), "soort": "vliegtuig", "hp": 100, "steel": true})
+	# Grote luchthaven in Oost: vier vliegtuigen bij de terminal
+	var kleuren := ["#f4f6fb", "#e8412c", "#2f80ed", "#ffd23f"]
+	for k in 4:
+		geparkeerd.append({"pos": Vector2(115.5 * T, (12.5 + k * 6) * T), "hoek": 0.0, "type": "sedan", "kleur": Color(kleuren[k]), "soort": "vliegtuig", "hp": 100, "steel": true})
+	# Militair vliegveld: een straaljager voor elke hangar, met een bewaker erbij
+	for k in 4:
+		var y := (55.0 + k * 8) * T
+		geparkeerd.append({"pos": Vector2(113.5 * T, y), "hoek": 0.0, "type": "sedan", "kleur": Stad.JET_KLEUR, "soort": "vliegtuig", "hp": 100, "steel": true})
+		var thuis := Vector2(112 * T, y + 70)
+		bewakers.append({"pos": thuis, "thuis": thuis, "hoek": 0.0, "t": 0, "loop": 0.0})
+	for y in [52.5, 86.0]:
+		var thuis := Vector2(116 * T, y * T)
+		bewakers.append({"pos": thuis, "thuis": thuis, "hoek": PI, "t": 0, "loop": 0.0})
 
 
 ## Laat een auto achter. Er blijven er hooguit 8 auto's staan (vliegtuigen tellen niet mee).
@@ -182,6 +201,63 @@ func koop_kaartje(j: int) -> void:
 	melding.emit("Kaartje gekocht! Wacht op het perron tot de trein stopt.")
 
 
+# ------------------------------------------------------------------ bewakers op de basis
+
+## Kom je aan een straaljager (of zit je er al in, nog op de grond)? Dan gooien de bewakers waterballonnen.
+func _bewakers_tik() -> void:
+	var basis := Rect2(Stad.BASIS.position * T, Stad.BASIS.size * T).grow(T * 2)
+	var verdacht := false
+	if basis.has_point(pos) and hoogte < 0.5:
+		if te_voet:
+			for p in geparkeerd:
+				if p.kleur == Stad.JET_KLEUR and p.pos.distance_to(pos) < 170:
+					verdacht = true
+		elif soort == "vliegtuig" and auto_kleur == Stad.JET_KLEUR:
+			verdacht = true
+	if verdacht:
+		if _alarm == 0:
+			melding.emit("Alarm! De bewakers hebben je gezien!")
+		_alarm = 200
+	elif _alarm > 0:
+		_alarm -= 1
+	var basis_binnen := Rect2(Stad.BASIS.position * T, Stad.BASIS.size * T)
+	for g in bewakers:
+		var naar: Vector2 = pos - g.pos
+		var d := naar.length()
+		var doel: Vector2 = g.thuis
+		if _alarm > 0 and d < 560:
+			g.hoek = naar.angle()
+			if d > 180:
+				doel = g.pos + naar.normalized() * 30
+			else:
+				doel = g.pos
+			g.t -= 1
+			if g.t <= 0 and hoogte < 0.6:
+				g.t = 80 + randi() % 40
+				# Mik een beetje voor je uit als je rijdt
+				var mik: Vector2 = pos + snelheid * (d / 9.0)
+				var richting: Vector2 = (mik - g.pos).normalized()
+				ballonnen.append({"pos": g.pos + richting * 14, "vel": richting * 9.0, "t": 75, "vijand": true})
+		var stap: Vector2 = doel - g.pos
+		if stap.length() > 2 and basis_binnen.grow(T).has_point(g.pos + stap.limit_length(1.8)):
+			g.pos += stap.limit_length(1.8)
+			g.loop += 1.8
+			if _alarm == 0:
+				g.hoek = stap.angle()
+	# Raakt een ballon van een bewaker jou?
+	for i in range(ballonnen.size() - 1, -1, -1):
+		var b := ballonnen[i]
+		if b.get("vijand", false) and hoogte < 0.5 and b.pos.distance_to(pos) < (16.0 if te_voet else 26.0):
+			ballonnen.remove_at(i)
+			leven = maxf(0, leven - 2)
+			zweef(pos, "Plens!")
+			if not te_voet:
+				vlieg_snelheid *= 0.5
+			if not _ooit_geraakt:
+				_ooit_geraakt = true
+				melding.emit("Plens! De bewakers gooien met waterballonnen!")
+
+
 # ------------------------------------------------------------------ vliegen
 
 func grond_ok(p: Vector2) -> bool:
@@ -205,10 +281,11 @@ func _vlieg_beweeg() -> void:
 func _vliegtuig_tik() -> void:
 	var boosten := in_turbo and turbo > 0.02
 	boost_actief = boosten
-	var top: float = (10.5 if boosten else 7.0) + 0.5 * upgrades.motor
+	var jet := auto_kleur == Stad.JET_KLEUR  # een straaljager is veel sneller
+	var top: float = ((10.5 if boosten else 7.0) + 0.5 * upgrades.motor) * (1.6 if jet else 1.0)
 	var sp := vlieg_snelheid
 	if in_gas:
-		sp += 0.1
+		sp += 0.17 if jet else 0.1
 	elif in_rem:
 		sp -= 0.14
 	else:
@@ -430,7 +507,7 @@ func rc_start(ringen := false) -> void:
 		for i in 5:
 			var a := stad.rnd() * TAU
 			var d := (4 + stad.rnd() * 7) * T
-			pts.append(Vector2(clampf(pos.x + cos(a) * d, T, N * T - T), clampf(pos.y + sin(a) * d, T, N * T - T)))
+			pts.append(Vector2(clampf(pos.x + cos(a) * d, T, NX * T - T), clampf(pos.y + sin(a) * d, T, NY * T - T)))
 		rc.ring = {"pts": pts, "k": 0}
 	melding.emit("RC-uitdaging! Vlieg door de ringen" if ringen else "RC-vliegtuig vliegt! Stuur met de pijltjes, G om te landen")
 
@@ -595,13 +672,13 @@ func _gevangenis_rit_tik() -> void:
 # ------------------------------------------------------------------ wegen, kaart en automatisch rijden
 
 func _maak_wegster() -> void:
-	_wegster.region = Rect2i(0, 0, N, N)
+	_wegster.region = Rect2i(0, 0, NX, NY)
 	_wegster.cell_size = Vector2.ONE
 	_wegster.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
 	_wegster.default_compute_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
 	_wegster.update()
-	for y in N:
-		for x in N:
+	for y in NY:
+		for x in NX:
 			if not stad.is_weg(x, y):
 				_wegster.set_point_solid(Vector2i(x, y))
 
@@ -790,8 +867,8 @@ func bestel(k: String) -> void:
 func _stuur_bus() -> void:
 	var doel := Vector2i(floori(BUS_PLEK.x / T), floori(BUS_PLEK.y / T))
 	for n in 200:
-		var x := int(stad.rnd() * N)
-		var y := int(stad.rnd() * N)
+		var x := int(stad.rnd() * NX)
+		var y := int(stad.rnd() * NY)
 		var d := Vector2(x - doel.x, y - doel.y).length()
 		if not stad.is_weg(x, y) or d < 22 or d > 40:
 			continue

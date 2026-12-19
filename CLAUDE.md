@@ -18,7 +18,8 @@
 
 ## Opbouw van het Godot-project
 - Origineel: `origineel/TurboStad.html` (canvas 2D + three.js 3D, ~1700 regels JS). Gebruik dit als bron voor regels, getallen en kleuren.
-- `scripts/stad.gd` (`Stad`): de kaart (90x90 tegels van 56 px), met dezelfde seed-7 random als het origineel, zodat de stad identiek is.
+- `scripts/stad.gd` (`Stad`): de kaart (`NX` x `NY` = 130x90 tegels van 56 px). De oude stad (x < 90) gebruikt dezelfde seed-7 random als het origineel en is identiek. Oost (x 90-129, `_maak_oost`, eigen RNG) heeft wolkenkrabbers, een huizenwijk (`tuinen`), de grote `LUCHTHAVEN` en de militaire `BASIS` (met `LH_BAAN`/`BASIS_BAAN`). Gebouwen in Oost staan in `stad.extra` (rect, h, kleur, soort, dak, zaad); 2D (kaart_2d `_teken_oost_*`) en 3D (wereld_3d `_maak_oost`, `_teken_oost_in`) lezen die lijst. Een straaljager is een vliegtuig met kleur `Stad.JET_KLEUR` (sneller; aparte modellen in teken.gd/wereld_3d).
+- Bewakers op de basis: `spel_vervoer._bewakers_tik()`; ballonnen met `vijand: true` in `ballonnen` raken jou (leven -2) in plaats van de politie.
 - Spellogica: een keten van scripts die elkaar uitbreiden (`extends`): `spel_basis.gd` → `spel_leven.gd` → `spel_binnen.gd` → `spel_vervoer.gd` → `spel.gd` (`class_name Spel`, op de node Spel in main.tscn). Alles in pixels, 60 tikken/s in `_physics_process` (1 tik = 1 frame uit het origineel). Weergaven lezen alleen uit `Spel`.
   - `spel_basis.gd`: auto's, verkeer, voetgangers, politie/sterren, gadgets (`GAD`, `voorraad`), outfit, upgrades.
   - `spel_leven.gd`: klok (`spel_min`, `donker()`), weer (`weer`, `WEER_SOORTEN`, `zet_weer()`; weergaven lezen `bewolking`/`regen`/`mist` 0..1, en `nat` in spel_basis maakt de weg glad), honger/slaap/leven, ziekenhuis, eigen garages, kluis, omkleden, toeteren, vaste plekken (constanten).

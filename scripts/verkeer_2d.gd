@@ -126,6 +126,11 @@ func _draw() -> void:
 			continue
 		Teken.poppetje(self, c.pos, c.hoek, 0, c.out if c.out != null else spel.outfit)
 
+	# Bewakers op het militaire vliegveld
+	for g in spel.bewakers:
+		if zicht.has_point(g.pos):
+			Teken.poppetje(self, g.pos, g.hoek, g.loop, Spel.BEWAKER_OUTFIT)
+
 	# Voetgangers (onder de auto's, net als in het origineel)
 	for p in spel.voetgangers:
 		var pp := Vector2(p.x, p.y)

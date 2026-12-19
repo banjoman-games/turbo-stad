@@ -18,7 +18,8 @@ signal paneel(soort: String)                     ## open een venster (kluis, gar
 signal geluid(naam: String)   ## vraag om een geluidje ("toeter_<type>", "munt", "pakket")
 
 const T := Stad.T
-const N := Stad.N
+const NX := Stad.NX
+const NY := Stad.NY
 
 ## Soorten auto's: lengte, breedte, snelheidsfactor en topsnelheidsfactor
 const AUTO_TYPES := {
@@ -573,8 +574,8 @@ func _kies_type() -> String:
 
 func _maak_verkeer() -> void:
 	while autos.size() < 110:
-		var x := int(stad.rnd() * N)
-		var y := int(stad.rnd() * N)
+		var x := int(stad.rnd() * NX)
+		var y := int(stad.rnd() * NY)
 		if not stad.is_weg(x, y):
 			continue
 		var o := uitgangen(x, y)
@@ -731,8 +732,8 @@ func _stap_auto(i: int, m := 1) -> void:
 ## Een auto die doodloopt, komt ergens ver weg terug in de stad.
 func _zet_auto_ergens_anders(c: Auto) -> void:
 	for k in 200:
-		var x := int(stad.rnd() * N)
-		var y := int(stad.rnd() * N)
+		var x := int(stad.rnd() * NX)
+		var y := int(stad.rnd() * NY)
 		if not stad.is_weg(x, y):
 			continue
 		var o := uitgangen(x, y)
@@ -760,8 +761,8 @@ func _nieuwe_ped(p: Vector2, hoek_: float, kleur: Color) -> Ped:
 
 func _maak_voetgangers() -> void:
 	while voetgangers.size() < 130:
-		var x := int(stad.rnd() * N)
-		var y := int(stad.rnd() * N)
+		var x := int(stad.rnd() * NX)
+		var y := int(stad.rnd() * NY)
 		if stad.tegel(x, y) != Stad.STOEP:
 			continue
 		var p := Vector2(x * T + stad.rnd() * T, y * T + stad.rnd() * T)
@@ -771,24 +772,24 @@ func _maak_voetgangers() -> void:
 ## Tabel met per tegel: 0 = niet lopen, 1 = stoep/park/vliegveld, 2 = zebrapad.
 ## Eén keer uitrekenen en daarna opzoeken is veel sneller dan steeds opnieuw kijken.
 func _maak_loop_kaart() -> void:
-	_loop_kaart.resize(N * N)
-	for y in N:
-		for x in N:
+	_loop_kaart.resize(NX * NY)
+	for y in NY:
+		for x in NX:
 			var t := stad.tegel(x, y)
 			var soort := 0
 			if t == Stad.STOEP or t == Stad.PARK or t == Stad.VLIEGVELD:
 				soort = 1
 			elif stad.is_zebra(x, y):
 				soort = 2
-			_loop_kaart[y * N + x] = soort
+			_loop_kaart[y * NX + x] = soort
 
 
 func _loop_soort(x: float, y: float) -> int:
 	var tx := floori(x / T)
 	var ty := floori(y / T)
-	if tx < 0 or ty < 0 or tx >= N or ty >= N:
+	if tx < 0 or ty < 0 or tx >= NX or ty >= NY:
 		return 0
-	return _loop_kaart[ty * N + tx]
+	return _loop_kaart[ty * NX + tx]
 
 
 func _zebra_op(x: float, y: float) -> bool:
@@ -808,7 +809,7 @@ func _van_de_weg_af(p: Ped) -> bool:
 	var beste_afstand := INF
 	for y in range(ty - 2, ty + 3):
 		for x in range(tx - 2, tx + 3):
-			if x < 0 or y < 0 or x >= N or y >= N or stad.tegel(x, y) != Stad.STOEP:
+			if x < 0 or y < 0 or x >= NX or y >= NY or stad.tegel(x, y) != Stad.STOEP:
 				continue
 			var midden := Vector2(x * T + T / 2.0, y * T + T / 2.0)
 			var d := midden.distance_to(Vector2(p.x, p.y))
@@ -1017,8 +1018,8 @@ func _werk_teksten_bij() -> void:
 
 func _willekeurige_weg_plek() -> Vector2:
 	while true:
-		var x := int(stad.rnd() * N)
-		var y := int(stad.rnd() * N)
+		var x := int(stad.rnd() * NX)
+		var y := int(stad.rnd() * NY)
 		if stad.is_weg(x, y):
 			return Vector2(x * T + T / 2.0, y * T + T / 2.0)
 	return Vector2.ZERO
@@ -1083,19 +1084,19 @@ func _check_opdracht() -> void:
 ## AStarGrid2D is Godots ingebouwde padvinder voor een raster. Gebouwen zijn "massief";
 ## overal anders (weg, stoep, park) mag de politie rijden.
 func _maak_padvinder() -> void:
-	_astar.region = Rect2i(0, 0, N, N)
+	_astar.region = Rect2i(0, 0, NX, NY)
 	_astar.cell_size = Vector2.ONE
 	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
 	_astar.update()
-	for y in N:
-		for x in N:
+	for y in NY:
+		for x in NX:
 			if stad.tegel(x, y) == Stad.GEBOUW:
 				_astar.set_point_solid(Vector2i(x, y))
 
 
 func _zoek_pad(van: Vector2, naar: Vector2) -> Array[Vector2i]:
-	var a := Vector2i(clampi(floori(van.x / T), 0, N - 1), clampi(floori(van.y / T), 0, N - 1))
-	var b := Vector2i(clampi(floori(naar.x / T), 0, N - 1), clampi(floori(naar.y / T), 0, N - 1))
+	var a := Vector2i(clampi(floori(van.x / T), 0, NX - 1), clampi(floori(van.y / T), 0, NY - 1))
+	var b := Vector2i(clampi(floori(naar.x / T), 0, NX - 1), clampi(floori(naar.y / T), 0, NY - 1))
 	if _astar.is_point_solid(a) or _astar.is_point_solid(b):
 		return []
 	var pad := _astar.get_id_path(a, b)
@@ -1418,7 +1419,7 @@ func _gadgets_tik() -> void:
 		b.pos += b.vel
 		b.t -= 1
 		var raak: bool = Stad.is_vast(stad.tegel_op(b.pos)) or b.t <= 0
-		for c in politie:
+		for c in ([] if b.get("vijand", false) else politie):  # ballonnen van bewakers raken de politie niet
 			if Vector2(c.x, c.y).distance_to(b.pos) < 24:
 				c.stun = 180
 				raak = true

@@ -11,7 +11,8 @@ extends Node3D
 
 const S := 1.0 / 14.0
 const T := Stad.T
-const N := Stad.N
+const NX := Stad.NX
+const NY := Stad.NY
 const PX := 16  ## pixels per tegel in de grondtextuur
 
 ## Hoogte van de carrosserie per autotype (in pixels)
@@ -198,7 +199,7 @@ uniform vec3 diep : source_color = vec3(0.05, 0.25, 0.5);
 uniform vec3 ondiep : source_color = vec3(0.1, 0.42, 0.62);
 uniform vec3 lucht : source_color = vec3(0.62, 0.8, 0.93);
 uniform vec2 midden = vec2(0.0);   // midden van de stad (meters)
-uniform float kust = 1e9;          // halve breedte van het strand (meters); 1e9 = geen schuim
+uniform vec2 kust = vec2(1e9);     // halve breedte en hoogte van het strand (meters); 1e9 = geen schuim
 uniform float nacht = 0.0;
 
 varying vec3 wpos;
@@ -232,7 +233,7 @@ void fragment() {
 
 	// Schuim langs het strand: een witte rand die heen en weer schuift
 	vec2 q = abs(p - midden);
-	float rand = max(q.x, q.y) - kust;
+	float rand = max(q.x - kust.x, q.y - kust.y);
 	float schuim = smoothstep(1.6, 0.0, rand + 0.3 * sin(TIME * 1.3 + (q.x + q.y) * 0.4));
 	schuim *= 0.6 + 0.4 * sin(p.x * 3.0 + p.y * 2.0 + TIME * 2.0);
 	kleur = mix(kleur, vec3(0.95), clamp(schuim, 0.0, 1.0) * (1.0 - nacht * 0.6));
@@ -675,6 +676,139 @@ func _gebouw(st: SurfaceTool, maat: Vector3, kleur: Color, plek: Vector3, zaad: 
 		st.add_vertex(xf * p)
 
 
+# ------------------------------------------------------------------ Oost
+
+## Tuinen, landingsbanen en taxilijnen van Oost in de grondtextuur.
+func _teken_oost_in(img: Image) -> void:
+	var k := float(PX) / T  # pixels in de stad -> pixels in de textuur
+	var naar := func(r: Rect2) -> Rect2i: return Rect2i(Vector2i(r.position * k), Vector2i((r.size * k).ceil()))
+	for t: Rect2 in spel.stad.tuinen:
+		img.fill_rect(naar.call(t), Color("#5fb35a"))
+		var m := t.get_center()
+		img.fill_rect(naar.call(Rect2(m.x - 3, t.position.y, 6, t.size.y)), Color("#2f7a3a"))
+		img.fill_rect(naar.call(Rect2(t.position.x, m.y - 3, t.size.x, 6)), Color("#2f7a3a"))
+	for info in [[Stad.LH_BAAN, Stad.LUCHTHAVEN, Color("#ffd23f")], [Stad.BASIS_BAAN, Stad.BASIS, Color("#7dff8a")]]:
+		var baan := Rect2(info[0].position * T, info[0].size * T)
+		img.fill_rect(naar.call(baan), Color("#2b2f36"))
+		var mx := baan.get_center().x
+		for y in range(int(baan.position.y) + 200, int(baan.end.y) - 200, 90):
+			img.fill_rect(naar.call(Rect2(mx - 4, y, 8, 50)), Color.WHITE)
+		for kant in [baan.position.y + 30, baan.end.y - 130]:
+			for j in 8:
+				img.fill_rect(naar.call(Rect2(baan.position.x + 16 + j * 26, kant, 14, 100)), Color.WHITE)
+		for x in [baan.position.x + 4, baan.end.x - 8]:
+			img.fill_rect(naar.call(Rect2(x, baan.position.y, 4, baan.size.y)), Color.WHITE)
+		var gebied := Rect2(info[1].position * T, info[1].size * T)
+		for j in 4:
+			var y: float = gebied.position.y + (8.5 + j * 8) * T
+			img.fill_rect(naar.call(Rect2(gebied.position.x + 5.5 * T, y - 2, baan.position.x - gebied.position.x - 5.5 * T, 4)), info[2])
+		img.fill_rect(naar.call(Rect2(baan.position.x - T - 2, gebied.position.y + 3 * T, 4, gebied.size.y - 6 * T)), info[2])
+
+
+## De gebouwen van Oost: wolkenkrabbers, huizen met een schuin dak, de terminal,
+## verkeerstorens en hangars met een gebogen dak. Plus bomen in de tuinen.
+func _maak_oost(st: SurfaceTool, gevels: SurfaceTool, bomen: SurfaceTool) -> void:
+	var kroon := _cilinder_arrays(1, 0, 1, 8)
+	var stam := _cilinder_arrays(3, 4, 14, 6)
+	for e in spel.stad.extra:
+		var r: Rect2 = e.rect
+		var h: float = e.h
+		var m := r.get_center()
+		var kleur: Color = e.kleur
+		var zaad: float = e.zaad
+		match e.soort:
+			"toren":
+				if zaad > 0.6:
+					# Trapsgewijs: een brede onderkant en een smallere bovenkant
+					_gebouw(gevels, Vector3(r.size.x, h * 0.55, r.size.y), kleur, Vector3(m.x, h * 0.275, m.y), zaad)
+					_doos(st, Vector3(r.size.x + 2, 3, r.size.y + 2), e.dak, Vector3(m.x, h * 0.55, m.y))
+					_gebouw(gevels, Vector3(r.size.x - 36, h, r.size.y - 36), kleur.lightened(0.08), Vector3(m.x, h / 2, m.y), zaad + 0.3)
+				else:
+					_gebouw(gevels, Vector3(r.size.x, h, r.size.y), kleur, Vector3(m.x, h / 2, m.y), zaad)
+				_doos(st, Vector3(r.size.x - 10, 5, r.size.y - 10), e.dak, Vector3(m.x, h + 1, m.y))
+				if zaad < 0.35 and minf(r.size.x, r.size.y) > 120:
+					_voeg_toe(st, _cilinder_arrays(42, 42, 2, 20), Color("#2b2f38"), Transform3D(Basis(), Vector3(m.x, h + 4, m.y) * S))
+					_voeg_toe(st, _cilinder_arrays(30, 30, 2.4, 20), Color("#ffd23f"), Transform3D(Basis(), Vector3(m.x, h + 4, m.y) * S))
+					_voeg_toe(st, _cilinder_arrays(26, 26, 2.8, 20), Color("#2b2f38"), Transform3D(Basis(), Vector3(m.x, h + 4, m.y) * S))
+				elif zaad < 0.6:
+					_doos(st, Vector3(4, 70, 4), Color("#9aa1ab"), Vector3(m.x, h + 38, m.y))  # antenne
+					_doos(st, Vector3(7, 4, 7), Color("#e8412c"), Vector3(m.x, h + 74, m.y))
+			"huis":
+				_gebouw(gevels, Vector3(r.size.x, h, r.size.y), kleur, Vector3(m.x, h / 2, m.y), zaad)
+				_schuin_dak(st, r.grow(5), h, r.size.y * 0.45, e.dak)
+				_doos(st, Vector3(10, 22, 10), Color("#7a3b2b"), Vector3(r.position.x + 5 + r.size.x * (0.2 + 0.5 * zaad), h + 14, r.position.y + 12))
+				# Een boom in de tuin achter het huis
+				var boven := fposmod(r.position.y - 3 * T, 8 * T) < 2 * T  # huis in de bovenste helft: boom erachter (eronder)
+				var bp := Vector2(r.position.x + r.size.x * (0.15 + 0.7 * zaad), r.end.y + 22 if boven else r.position.y - 20)
+				var bh := 34.0 + zaad * 16
+				_voeg_toe(bomen, stam, Color("#7a5230"), Transform3D(Basis(), Vector3(bp.x, 7, bp.y) * S))
+				_voeg_toe(bomen, kroon, Color("#3f9b4f"), Transform3D(Basis.from_scale(Vector3(13, bh, 13)), Vector3(bp.x, 12 + bh / 2, bp.y) * S))
+			"terminal":
+				_gebouw(gevels, Vector3(r.size.x, h, r.size.y), kleur, Vector3(m.x, h / 2, m.y), 0.21)
+				_doos(st, Vector3(r.size.x + 16, 5, r.size.y + 8), Color("#9aa1ab"), Vector3(m.x, h + 2, m.y))
+				_bord("LUCHTHAVEN", Color("#2f80ed"), Vector3(m.x, h + 40, m.y))
+			"verkeerstoren":
+				_voeg_toe(st, _cilinder_arrays(r.size.x * 0.32, r.size.x * 0.26, h - 30), Color("#d1d5db"), Transform3D(Basis(), Vector3(m.x, (h - 30) / 2, m.y) * S))
+				_doos(st, Vector3(r.size.x + 14, 24, r.size.y + 14), e.dak, Vector3(m.x, h - 18, m.y))
+				_doos(st, Vector3(r.size.x + 20, 5, r.size.y + 20), Color("#4b5563"), Vector3(m.x, h - 3, m.y))
+			"hangar":
+				var muur := h * 0.45
+				_doos(st, Vector3(r.size.x, muur, r.size.y), kleur, Vector3(m.x, muur / 2, m.y))
+				_boog_dak(st, r, muur, r.size.y / 2, e.dak)
+				_doos(st, Vector3(2, muur * 0.9 + r.size.y * 0.3, r.size.y * 0.7), Color("#3a4230"), Vector3(r.end.x + 1, (muur * 0.9 + r.size.y * 0.3) / 2, m.y))  # grote deur
+	var basis := Rect2(Stad.BASIS.position * T, Stad.BASIS.size * T)
+	_bord("LUCHTMACHTBASIS", Color("#3a5a2a"), Vector3(basis.position.x + 9 * T, 120, basis.position.y + 2 * T))
+
+
+## Een zadeldak: twee schuine vlakken met de nok langs x, en twee driehoekige puntgevels.
+func _schuin_dak(st: SurfaceTool, r: Rect2, h: float, nok: float, kleur: Color) -> void:
+	var x0 := r.position.x
+	var x1 := r.end.x
+	var z0 := r.position.y
+	var z1 := r.end.y
+	var zm := r.get_center().y
+	var a := Vector3(x0, h, z0) * S
+	var b := Vector3(x1, h, z0) * S
+	var c := Vector3(x1, h + nok, zm) * S
+	var d := Vector3(x0, h + nok, zm) * S
+	var e := Vector3(x0, h, z1) * S
+	var f := Vector3(x1, h, z1) * S
+	_vier(st, a, b, c, d, kleur.lightened(0.1))
+	_vier(st, d, c, f, e, kleur.darkened(0.1))
+	_drie(st, a, d, e, kleur.darkened(0.25))
+	_drie(st, b, f, c, kleur.darkened(0.25))
+
+
+## Een gebogen hangardak: een halve cilinder langs x, met straal `straal`, op hoogte h.
+func _boog_dak(st: SurfaceTool, r: Rect2, h: float, straal: float, kleur: Color) -> void:
+	var zm := r.get_center().y
+	var stukken := 8
+	for i in stukken:
+		var a0 := PI * i / stukken
+		var a1 := PI * (i + 1) / stukken
+		var p0 := Vector2(zm + cos(a0) * straal, h + sin(a0) * straal)
+		var p1 := Vector2(zm + cos(a1) * straal, h + sin(a1) * straal)
+		var kl := kleur.lightened(0.1) if i % 2 == 0 else kleur
+		_vier(st, Vector3(r.position.x, p0.y, p0.x) * S, Vector3(r.end.x, p0.y, p0.x) * S, Vector3(r.end.x, p1.y, p1.x) * S, Vector3(r.position.x, p1.y, p1.x) * S, kl)
+		for x in [r.position.x, r.end.x]:
+			_drie(st, Vector3(x, h, zm) * S, Vector3(x, p0.y, p0.x) * S, Vector3(x, p1.y, p1.x) * S, kleur.darkened(0.2))
+
+
+## Een vierhoek (a-b-c-d) en een driehoek, met de normaal uit de hoekpunten. Beide kanten zichtbaar.
+func _vier(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, kleur: Color) -> void:
+	_drie(st, a, b, c, kleur)
+	_drie(st, a, c, d, kleur)
+
+
+func _drie(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, kleur: Color) -> void:
+	var n := (b - a).cross(c - a).normalized()
+	st.set_color(kleur)
+	for kant in [1.0, -1.0]:
+		st.set_normal(n * kant)
+		for p in ([a, b, c] if kant > 0 else [a, c, b]):
+			st.add_vertex(p)
+
+
 ## Lantaarnpalen op de hoeken van de stoepen (dezelfde plekken als in 2D).
 ## De palen gaan in het gewone stadsmodel; de kapjes en lichtvlekken krijgen eigen modellen.
 func _maak_lantaarns(st: SurfaceTool) -> void:
@@ -685,11 +819,11 @@ func _maak_lantaarns(st: SurfaceTool) -> void:
 	var paal := _cilinder_arrays(1.5, 1.2, 60, 6)
 	var grijs := Color("#3a3f47")
 	var r := 75.0  # straal van de lichtvlek in pixels
-	for y in N:
+	for y in NY:
 		var b := y % 8
 		if b != 2 and b != 7:
 			continue
-		for x in N:
+		for x in NX:
 			var a := x % 8
 			if (a != 2 and a != 7) or spel.stad.tegel(x, y) != Stad.STOEP:
 				continue
@@ -728,8 +862,8 @@ func _maak_straatbomen(st: SurfaceTool) -> void:
 	var stam := _cilinder_arrays(2, 2.5, 22, 5)
 	var groen := [Color("#3f9b4f"), Color("#4fae55"), Color("#358a46"), Color("#5bb35e")]
 	var stad := spel.stad
-	for y in N:
-		for x in N:
+	for y in NY:
+		for x in NX:
 			var a := x % 8
 			var b := y % 8
 			var p: Vector2
@@ -834,14 +968,14 @@ func _maak_omgeving() -> void:
 func _maak_grond() -> void:
 	var stad := spel.stad
 	# Eén groot plaatje van de hele stad, 16 pixels per tegel
-	var img := Image.create_empty(N * PX, N * PX, false, Image.FORMAT_RGB8)
+	var img := Image.create_empty(NX * PX, NY * PX, false, Image.FORMAT_RGB8)
 	var kleuren := {
 		Stad.WEG: Color("#3b4048"), Stad.STOEP: Color("#b9b4a8"), Stad.GEBOUW: Color("#8a8f98"),
 		Stad.PARK: Color("#5fb35a"), Stad.VLIEGVELD: Color("#4a4f57"), Stad.CIRCUIT: Color("#4f9a4a"),
 	}
 	var streep := Color("#e8e4d0")
-	for ty in N:
-		for tx in N:
+	for ty in NY:
+		for tx in NX:
 			var t := stad.tegel(tx, ty)
 			img.fill_rect(Rect2i(tx * PX, ty * PX, PX, PX), kleuren.get(t, Color.GRAY))
 			if t != Stad.WEG:
@@ -857,26 +991,27 @@ func _maak_grond() -> void:
 					else:
 						img.fill_rect(Rect2i(tx * PX + 3, ty * PX + k, PX - 6, 2), Color.WHITE)
 	_teken_circuit_in(img)
+	_teken_oost_in(img)
 	img.generate_mipmaps()
 
 	_grond_mat = ShaderMaterial.new()
 	_grond_mat.shader = Shader.new()
 	_grond_mat.shader.code = GROND_SHADER
 	_grond_mat.set_shader_parameter("kaart", ImageTexture.create_from_image(img))
-	var grootte := N * T * S
-	_vlak(Vector2(grootte, grootte), Vector3(grootte / 2, 0, grootte / 2), _grond_mat)
+	var grootte := Vector2(NX, NY) * T * S
+	_vlak(grootte, Vector3(grootte.x / 2, 0, grootte.y / 2), _grond_mat)
 	_maak_regen()
 	# Strand en zee
 	var zand := StandardMaterial3D.new()
 	zand.albedo_color = Color("#f0d9a0")
 	zand.roughness = 1.0
-	_vlak(Vector2(grootte + 28 * S, grootte + 28 * S), Vector3(grootte / 2, -0.03, grootte / 2), zand)
+	_vlak(grootte + Vector2.ONE * 28 * S, Vector3(grootte.x / 2, -0.03, grootte.y / 2), zand)
 	_water_mat = ShaderMaterial.new()
 	_water_mat.shader = Shader.new()
 	_water_mat.shader.code = WATER_SHADER
-	_water_mat.set_shader_parameter("midden", Vector2(grootte / 2, grootte / 2))
-	_water_mat.set_shader_parameter("kust", (grootte + 28 * S) / 2)
-	_vlak(Vector2(3000, 3000), Vector3(grootte / 2, -0.15, grootte / 2), _water_mat)
+	_water_mat.set_shader_parameter("midden", grootte / 2)
+	_water_mat.set_shader_parameter("kust", (grootte + Vector2.ONE * 28 * S) / 2)
+	_vlak(Vector2(3000, 3000), Vector3(grootte.x / 2, -0.15, grootte.y / 2), _water_mat)
 
 
 ## Regen: 2500 streepjes met elk 4 hoekpunten (zie REGEN_SHADER).
@@ -971,6 +1106,8 @@ func _maak_stad() -> void:
 				_doos(st, Vector3(14, 8, 10), Color("#9aa1ab"), Vector3(x0 + 14 + ac[0] * (s - 44), h + 6, z0 + 14 + ac[1] * (s - 44)))
 		if info:
 			_bord(info[0], Color(info[1]), Vector3(mx, h + 30, mz))
+
+	_maak_oost(st, gevels, bomen)
 
 	# Gevangeniseiland
 	var ex := (Stad.ISL_X0 + 2) * T
@@ -1368,6 +1505,10 @@ func _vliegtuig_mesh(kleur: Color, politie: bool) -> Mesh:
 		return _auto_meshes[sleutel]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if kleur == Stad.JET_KLEUR:
+		_straaljager(st)
+		_auto_meshes[sleutel] = _commit(st)
+		return _auto_meshes[sleutel]
 	var romp := Color("#f4f6fb") if politie else kleur
 	_doos(st, Vector3(56, 9, 10), romp, Vector3(0, 6, 0))
 	_doos(st, Vector3(14, 3, 50), romp, Vector3(4, 6, 0))
@@ -1377,6 +1518,32 @@ func _vliegtuig_mesh(kleur: Color, politie: bool) -> Mesh:
 	var mesh := _commit(st)
 	_auto_meshes[sleutel] = mesh
 	return mesh
+
+
+## Straaljager: slanke romp met puntige neus, deltavleugels, twee schuine staartvinnen.
+func _straaljager(st: SurfaceTool) -> void:
+	var k := Stad.JET_KLEUR
+	_doos(st, Vector3(50, 7, 8), k, Vector3(-2, 6, 0))
+	_plat(st, [Vector2(23, -4), Vector2(23, 4), Vector2(36, 0)], 6, 4, k)                         # neus
+	_plat(st, [Vector2(8, 0), Vector2(-18, -27), Vector2(-26, -27), Vector2(-22, 0)], 5, 1.5, k.darkened(0.15))
+	_plat(st, [Vector2(8, 0), Vector2(-22, 0), Vector2(-26, 27), Vector2(-18, 27)], 5, 1.5, k.darkened(0.15))
+	for kant in [-1.0, 1.0]:
+		_doos(st, Vector3(10, 11, 1.5), k.darkened(0.3), Vector3(-22, 14, kant * 4))           # staartvinnen
+	_doos(st, Vector3(12, 4, 5), Color("#ffcf5a"), Vector3(12, 11, 0))                         # cockpit
+	_doos(st, Vector3(3, 5, 6), Color("#2b2f36"), Vector3(-28, 6, 0))                          # uitlaat
+
+
+## Een platte vorm (bovenaanzicht `punten`: x vooruit, y opzij) op hoogte h met dikte d.
+func _plat(st: SurfaceTool, punten: Array, h: float, d: float, kleur: Color) -> void:
+	var n := punten.size()
+	var p3 := func(q: Vector2, y: float) -> Vector3: return Vector3(q.x, y, q.y) * S
+	for i in range(1, n - 1):
+		for y in [h + d / 2, h - d / 2]:
+			_drie(st, p3.call(punten[0], y), p3.call(punten[i], y), p3.call(punten[i + 1], y), kleur)
+	for i in n:
+		var a: Vector2 = punten[i]
+		var b: Vector2 = punten[(i + 1) % n]
+		_vier(st, p3.call(a, h - d / 2), p3.call(b, h - d / 2), p3.call(b, h + d / 2), p3.call(a, h + d / 2), kleur.darkened(0.2))
 
 
 func _heli_mesh(kleur: Color) -> Mesh:
@@ -1471,6 +1638,11 @@ func _werk_extra_bij() -> void:
 		_zet("parachute", _blok_mesh("parachute", [[Vector3(60, 6, 50), Color("#e8412c"), Vector3(0, 50, 0)], [Vector3(30, 8, 50), Color.WHITE, Vector3(0, 55, 0)]]), spel.pos, spel.hoek, spel.parachute * 160)
 	if spel.haai != null:
 		_zet("haai", _blok_mesh("vin", [[Vector3(18, 12, 3), Color("#4a5866"), Vector3(0, 4, 0)]]), Vector2(spel.haai.x, spel.haai.y), spel.haai.a, -2)
+	# Bewakers op het militaire vliegveld
+	for i in spel.bewakers.size():
+		var g: Dictionary = spel.bewakers[i]
+		if dichtbij.call(g.pos, 900):
+			_zet("bewaker%d" % i, _poppetje_mesh_kort(Spel.BEWAKER_OUTFIT), g.pos, g.hoek)
 	# De andere personages
 	for i in 3:
 		var c: Dictionary = spel.personages[i]

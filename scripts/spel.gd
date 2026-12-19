@@ -104,6 +104,7 @@ func _physics_process(_delta: float) -> void:
 	if _over:
 		return
 	_gadgets_tik()
+	_bewakers_tik()
 	_werk_teksten_bij()
 	if not te_voet:
 		if _deur("hangar_auto", HANGAR, 34, 70):
@@ -245,7 +246,7 @@ func _werk_hint_bij() -> void:
 		var eigen := _dichtstbijzijnde_eigen_auto()
 		if not eigen.is_empty():
 			if eigen.get("steel", false):
-				hint = "E: helikopter stelen" if eigen.soort == "heli" else "E: vliegtuig stelen"
+				hint = "E: helikopter stelen" if eigen.soort == "heli" else ("E: straaljager stelen" if eigen.kleur == Stad.JET_KLEUR else "E: vliegtuig stelen")
 			else:
 				hint = "E: instappen"
 		elif _dichtstbijzijnde_verkeer() >= 0:
@@ -314,7 +315,7 @@ func wissel_auto() -> void:
 		eigen_vliegtuig = eigen.get("eigen", false)
 		if eigen.get("steel", false):
 			voeg_ster_toe()
-			melding.emit("Helikopter gestolen!" if soort == "heli" else "Vliegtuig gestolen!")
+			melding.emit("Helikopter gestolen!" if soort == "heli" else ("Straaljager gestolen! Die is supersnel." if auto_kleur == Stad.JET_KLEUR else "Vliegtuig gestolen!"))
 		if soort == "heli" and not sloten.get("heli_hint", false):
 			sloten["heli_hint"] = true
 			melding.emit("Houd SPATIE in om op te stijgen. Laat los en stop om te landen.")

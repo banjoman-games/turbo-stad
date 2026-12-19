@@ -520,20 +520,20 @@ func _bouw_kaart() -> void:
 	if _kaart_tex == null:
 		var kleuren := {Stad.WEG: Color("#59606b"), Stad.STOEP: Color("#9a958a"), Stad.GEBOUW: Color("#2b3a4c"),
 			Stad.PARK: Color("#5fb35a"), Stad.VLIEGVELD: Color("#7a8088"), Stad.CIRCUIT: Color("#4f9a4a")}
-		var img := Image.create_empty(Stad.N, Stad.N, false, Image.FORMAT_RGB8)
-		for y in Stad.N:
-			for x in Stad.N:
+		var img := Image.create_empty(Stad.NX, Stad.NY, false, Image.FORMAT_RGB8)
+		for y in Stad.NY:
+			for x in Stad.NX:
 				img.set_pixel(x, y, kleuren.get(spel.stad.tegel(x, y), Color("#1f6fa8")))
 		_kaart_tex = ImageTexture.create_from_image(img)
 	_kaart_vlak = Control.new()
-	var maat := mini(540, int(get_viewport().get_visible_rect().size.y) - 260)
-	_kaart_vlak.custom_minimum_size = Vector2(maat, maat)
+	var maat := mini(400, int(get_viewport().get_visible_rect().size.y) - 260)
+	_kaart_vlak.custom_minimum_size = Vector2(maat * Stad.NX / float(Stad.NY), maat)
 	_kaart_vlak.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_kaart_vlak.mouse_default_cursor_shape = Control.CURSOR_CROSS
 	_kaart_vlak.draw.connect(_teken_kaart)
 	_kaart_vlak.gui_input.connect(func(e: InputEvent):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			spel.kies_bestemming(e.position / _kaart_vlak.size * Stad.N * Stad.T)
+			spel.kies_bestemming(e.position / _kaart_vlak.size * Vector2(Stad.NX, Stad.NY) * Stad.T)
 			_bouw())
 	_inhoud.add_child(_kaart_vlak)
 	var g := HBoxContainer.new()
@@ -554,7 +554,7 @@ func _bouw_kaart() -> void:
 func _teken_kaart() -> void:
 	var c := _kaart_vlak
 	var s := c.size
-	var naar := func(p: Vector2) -> Vector2: return p / (Stad.N * Stad.T) * s
+	var naar := func(p: Vector2) -> Vector2: return p / (Vector2(Stad.NX, Stad.NY) * Stad.T) * s
 	c.draw_texture_rect(_kaart_tex, Rect2(Vector2.ZERO, s), false)
 	var plekken := [[Spel.THUIS, "#7dff8a", "Thuis"], [Spel.WINKEL, "#ffd23f", "Winkel"], [Spel.ZIEKENHUIS, "#ff4d5e", "Ziekenhuis"],
 		[Spel.GARAGE, "#5df2ff", "Garage"], [Spel.DEPOT, "#ff8a1f", "Depot"], [Spel.VILLA, "#c77dff", "Villa"],

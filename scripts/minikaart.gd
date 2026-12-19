@@ -1,11 +1,12 @@
 extends Control
 ## De minikaart rechtsboven: de hele stad in het klein.
 ##
-## De stad zelf is een plaatje van 90 x 90 pixels (1 pixel per tegel) dat
+## De stad zelf is een plaatje van 130 x 90 pixels (1 pixel per tegel) dat
 ## we één keer maken. Elk beeldje tekenen we daar de stipjes overheen.
 
 const T := Stad.T
-const N := Stad.N
+const NX := Stad.NX
+const NY := Stad.NY
 
 var spel: Spel
 var _kaart: ImageTexture
@@ -22,9 +23,9 @@ func koppel(nieuw_spel: Spel) -> void:
 		Stad.WEG: Color("#59606b"), Stad.STOEP: Color("#9a958a"), Stad.GEBOUW: Color("#2b3a4c"),
 		Stad.PARK: Color("#5fb35a"), Stad.VLIEGVELD: Color("#7a8088"), Stad.CIRCUIT: Color("#4f9a4a"),
 	}
-	var img := Image.create_empty(N, N, false, Image.FORMAT_RGB8)
-	for y in N:
-		for x in N:
+	var img := Image.create_empty(NX, NY, false, Image.FORMAT_RGB8)
+	for y in NY:
+		for x in NX:
 			img.set_pixel(x, y, kleuren.get(spel.stad.tegel(x, y), Color.BLACK))
 	_kaart = ImageTexture.create_from_image(img)
 
@@ -49,7 +50,7 @@ func _gui_input(event: InputEvent) -> void:
 
 ## Zet een positie in de stad (pixels) om naar een punt op de minikaart.
 func _op_kaart(p: Vector2) -> Vector2:
-	return p / (N * T) * size
+	return p / (Vector2(NX, NY) * T) * size
 
 
 func _blokje(p: Vector2, kleur: Color, grootte := 6.0) -> void:

@@ -13,7 +13,8 @@ extends Node2D
 @export var spel: Spel
 
 const T := Stad.T
-const N := Stad.N
+const NX := Stad.NX
+const NY := Stad.NY
 const STUK := 10  ## tegels per stuk (in breedte en hoogte)
 
 const KLEUR_WEG := Color("#3b4048")
@@ -82,16 +83,17 @@ var _straatbomen: Array = []          ## [plek, straal, kleur] (zelfde plekken a
 
 func _ready() -> void:
 	_zoek_straatbomen()
-	var aantal := ceili(float(N) / STUK)
+	var aantal_x := ceili(float(NX) / STUK)
+	var aantal_y := ceili(float(NY) / STUK)
 	_water_mat = ShaderMaterial.new()
 	_water_mat.shader = Shader.new()
 	_water_mat.shader.code = WATER_SHADER
-	_water_mat.set_shader_parameter("land", Vector4(0, 0, N * T, N * T))
+	_water_mat.set_shader_parameter("land", Vector4(0, 0, NX * T, NY * T))
 	var water := Node2D.new()
 	water.name = "Water"
 	water.material = _water_mat
 	add_child(water)
-	water.draw.connect(func(): water.draw_rect(Rect2(-4000, -4000, N * T + 8000, N * T + 8000), Color.WHITE))
+	water.draw.connect(func(): water.draw_rect(Rect2(-4000, -4000, NX * T + 8000, NY * T + 8000), Color.WHITE))
 	var eiland := Node2D.new()
 	eiland.name = "StrandEnEiland"
 	add_child(eiland)
@@ -101,6 +103,10 @@ func _ready() -> void:
 	var grond := Node2D.new()
 	grond.name = "Grond"
 	add_child(grond)
+	var oost := Node2D.new()
+	oost.name = "OostGrond"
+	add_child(oost)
+	oost.draw.connect(_teken_oost_grond.bind(oost))
 	var vijvers := Node2D.new()
 	vijvers.name = "Vijvers"
 	vijvers.material = _water_mat
@@ -112,8 +118,8 @@ func _ready() -> void:
 	var gebouwen := Node2D.new()
 	gebouwen.name = "Gebouwen"
 	add_child(gebouwen)
-	for sy in aantal:
-		for sx in aantal:
+	for sy in aantal_y:
+		for sx in aantal_x:
 			var g := Node2D.new()
 			grond.add_child(g)
 			g.draw.connect(_teken_grond.bind(g, sx, sy))
@@ -136,8 +142,8 @@ func _ready() -> void:
 	var dwars := Node2D.new()
 	dwars.name = "Dwarsliggers"
 	add_child(dwars)
-	for sy in aantal:
-		for sx in aantal:
+	for sy in aantal_y:
+		for sx in aantal_x:
 			var d := Node2D.new()
 			dwars.add_child(d)
 			d.draw.connect(_teken_dwarsliggers.bind(d, sx, sy))
@@ -168,11 +174,11 @@ static func _toeval(x: float, y: float, k := 0.0) -> float:
 
 ## Het strand rond de stad, de boeienlijn en het gevangeniseiland (boven op het water).
 func _teken_eiland(ci: CanvasItem) -> void:
-	var m := float(N * T)
+	var m := Vector2(NX, NY) * T
 	var wm := Stad.WM * T
-	ci.draw_rect(Rect2(-14, -14, m + 28, m + 28), Color("#f0d9a0"))
+	ci.draw_rect(Rect2(-14, -14, m.x + 28, m.y + 28), Color("#f0d9a0"))
 	# Boeienlijn: de grens van de wereld
-	ci.draw_rect(Rect2(-wm, -wm, m + 2 * wm, m + 2 * wm), Color(1, 1, 1, 0.5), false, 2)
+	ci.draw_rect(Rect2(-wm, -wm, m.x + 2 * wm, m.y + 2 * wm), Color(1, 1, 1, 0.5), false, 2)
 	# Gevangeniseiland
 	var ix := Stad.ISL_X0 * T
 	var iy := Stad.ISL_Y0 * T
@@ -188,8 +194,8 @@ func _teken_eiland(ci: CanvasItem) -> void:
 
 func _teken_grond(ci: CanvasItem, sx: int, sy: int) -> void:
 	var stad := spel.stad
-	for y in range(sy * STUK, mini(N, (sy + 1) * STUK)):
-		for x in range(sx * STUK, mini(N, (sx + 1) * STUK)):
+	for y in range(sy * STUK, mini(NY, (sy + 1) * STUK)):
+		for x in range(sx * STUK, mini(NX, (sx + 1) * STUK)):
 			var r := Rect2(x * T, y * T, T, T)
 			match stad.tegel(x, y):
 				Stad.WEG:
@@ -299,6 +305,9 @@ func _teken_schaduwen(ci: CanvasItem, sx: int, sy: int) -> void:
 		var p: Vector2 = boom[0]
 		if int(p.x / T) / STUK == sx and int(p.y / T) / STUK == sy:
 			_schaduw_rond(ci, p, boom[1], richting * 40.0, kleur)
+	for e in spel.stad.extra:
+		if _in_stuk(e.rect.get_center(), sx, sy):
+			_schaduw_blok(ci, e.rect, richting * e.h, kleur)
 
 
 ## Schaduw van een doos: de omtrek van het dak plus het dak verschoven over `verschuiving`.
@@ -323,8 +332,8 @@ func _schaduw_rond(ci: CanvasItem, p: Vector2, r: float, verschuiving: Vector2, 
 ## Straatbomen: midden op elke stoep tussen twee lantaarnpalen (dezelfde plekken als in 3D).
 func _zoek_straatbomen() -> void:
 	var stad := spel.stad
-	for y in N:
-		for x in N:
+	for y in NY:
+		for x in NX:
 			var a := x % 8
 			var b := y % 8
 			var p: Vector2
@@ -342,10 +351,113 @@ func _teken_gebouwen(ci: CanvasItem, sx: int, sy: int) -> void:
 	for b in spel.stad.blokken:
 		if int(b.x0) / STUK == sx and int(b.y0) / STUK == sy:
 			_teken_blok(ci, b)
+	for e in spel.stad.extra:
+		if _in_stuk(e.rect.get_center(), sx, sy):
+			_teken_oost_gebouw(ci, e)
 	for boom in _straatbomen:
 		var p: Vector2 = boom[0]
 		if int(p.x / T) / STUK == sx and int(p.y / T) / STUK == sy:
 			_teken_boom(ci, p, boom[1], boom[2])
+
+
+func _in_stuk(p: Vector2, sx: int, sy: int) -> bool:
+	return int(p.x / T) / STUK == sx and int(p.y / T) / STUK == sy
+
+
+# ------------------------------------------------------------------ Oost
+
+## Tuinen van de huizenwijk en de twee vliegvelden (landingsbanen, taxilijnen, opschrift).
+func _teken_oost_grond(ci: CanvasItem) -> void:
+	var stad := spel.stad
+	var s := 4.0 * T
+	for t: Rect2 in stad.tuinen:
+		ci.draw_rect(t, KLEUR_PARK)
+		# Heggen tussen de vier tuinen en een tegelpad van elke voordeur naar de stoep
+		var m := t.get_center()
+		ci.draw_rect(Rect2(m.x - 3, t.position.y, 6, t.size.y), Color("#2f7a3a"))
+		ci.draw_rect(Rect2(t.position.x, m.y - 3, t.size.x, 6), Color("#2f7a3a"))
+		for k in 4:
+			var lx := t.position.x + (k % 2) * s / 2 + s / 4
+			if k < 2:
+				ci.draw_rect(Rect2(lx - 7, t.position.y, 14, 18), KLEUR_STOEP)
+			else:
+				ci.draw_rect(Rect2(lx - 7, t.end.y - 30, 14, 30), KLEUR_STOEP)
+			for j in 3:  # bloemen langs het pad
+				var bp := Vector2(lx + 12, t.position.y + 30 + j * 12 + (k / 2) * s / 2)
+				ci.draw_circle(bp, 3, [Color("#ff7ab0"), Color("#ffd23f"), Color("#ffffff")][(k + j) % 3])
+	for info in [[Stad.LH_BAAN, Stad.LUCHTHAVEN, "LUCHTHAVEN TURBO OOST", Color("#ffd23f")],
+			[Stad.BASIS_BAAN, Stad.BASIS, "LUCHTMACHTBASIS", Color("#7dff8a")]]:
+		var baan := Rect2(info[0].position * T, info[0].size * T)
+		ci.draw_rect(baan, Color("#2b2f36"))
+		ci.draw_rect(baan, Color(1, 1, 1, 0.8), false, 4)
+		var mx := baan.get_center().x
+		for y in range(int(baan.position.y) + 200, int(baan.end.y) - 200, 90):
+			ci.draw_rect(Rect2(mx - 4, y, 8, 50), Color.WHITE)
+		for kant in [baan.position.y + 30, baan.end.y - 130]:  # drempelstrepen
+			for k in 8:
+				ci.draw_rect(Rect2(baan.position.x + 16 + k * 26, kant, 14, 100), Color.WHITE)
+		# Taxilijnen van het platform naar de baan
+		var gebied := Rect2(info[1].position * T, info[1].size * T)
+		for k in 4:
+			var y: float = gebied.position.y + (8.5 + k * 8) * T
+			ci.draw_line(Vector2(gebied.position.x + 5.5 * T, y), Vector2(baan.position.x, y), info[3], 4)
+		ci.draw_line(Vector2(baan.position.x - T, gebied.position.y + 3 * T), Vector2(baan.position.x - T, gebied.end.y - 3 * T), info[3], 4)
+		_tekst(ci, Vector2(gebied.position.x + 5.5 * T, gebied.position.y + 1.4 * T), 11 * T, info[2], 30, info[3])
+
+
+## Een gebouw in Oost, van bovenaf.
+func _teken_oost_gebouw(ci: CanvasItem, e: Dictionary) -> void:
+	var r: Rect2 = e.rect
+	var kleur: Color = e.kleur
+	match e.soort:
+		"huis":
+			# Schuin dak: twee helften (licht en donker) met een nok in het midden
+			var dak := r.grow(5)
+			var dk: Color = e.dak
+			ci.draw_rect(Rect2(dak.position, Vector2(dak.size.x, dak.size.y / 2)), dk.lightened(0.15))
+			ci.draw_rect(Rect2(dak.position + Vector2(0, dak.size.y / 2), Vector2(dak.size.x, dak.size.y / 2)), dk.darkened(0.15))
+			for k in range(1, 5):  # dakpannen
+				var y := dak.position.y + dak.size.y * k / 5.0
+				ci.draw_line(Vector2(dak.position.x, y), Vector2(dak.end.x, y), dk.darkened(0.3), 1)
+			ci.draw_line(Vector2(dak.position.x, dak.get_center().y), Vector2(dak.end.x, dak.get_center().y), dk.darkened(0.45), 3)
+			ci.draw_rect(dak, dk.darkened(0.45), false, 2)
+			var schoorsteen := Rect2(dak.position.x + dak.size.x * (0.2 + 0.5 * e.zaad), dak.position.y + 6, 10, 12)
+			ci.draw_rect(schoorsteen, Color("#7a3b2b"))
+			ci.draw_rect(schoorsteen, Color("#3a1b10"), false, 1)
+		"toren":
+			ci.draw_rect(r, kleur)
+			var dak := r.grow(-8)
+			ci.draw_rect(dak, e.dak)
+			ci.draw_rect(Rect2(r.position, Vector2(r.size.x, 6)), Color(1, 1, 1, 0.25))
+			ci.draw_rect(r, kleur.darkened(0.45), false, 3)
+			if e.zaad < 0.35 and minf(r.size.x, r.size.y) > 120:
+				var m := dak.get_center()  # helikopterplatform
+				ci.draw_circle(m, 40, Color("#2b2f38"))
+				ci.draw_arc(m, 40, 0, TAU, 28, Color("#ffd23f"), 3)
+				_tekst(ci, m + Vector2(-30, 12), 60, "H", 30, Color("#ffd23f"))
+			else:
+				for k in 3:  # installaties op het dak
+					var p := dak.position + Vector2(12 + k * dak.size.x * 0.28, 14 + fmod(e.zaad * 7.0 + k * 0.37, 1.0) * (dak.size.y - 40))
+					ci.draw_rect(Rect2(p, Vector2(22, 16)), Color("#9aa1ab"))
+					ci.draw_rect(Rect2(p, Vector2(22, 16)), Color("#5b6470"), false, 1)
+		"terminal":
+			ci.draw_rect(r, Color("#d9dee3"))
+			for y in range(int(r.position.y) + 20, int(r.end.y) - 20, 60):
+				ci.draw_rect(Rect2(r.position.x + 14, y, r.size.x - 28, 22), Color("#9fd3ec"))
+			ci.draw_rect(r, Color("#5b6470"), false, 4)
+			_tekst(ci, Vector2(r.position.x, r.get_center().y + 10), r.size.x, "TERMINAL", 22, Color("#1d0f05"))
+		"verkeerstoren":
+			ci.draw_rect(r, Color("#d1d5db"))
+			ci.draw_rect(r.grow(-10), e.dak)
+			ci.draw_rect(r, Color("#1d0f05"), false, 3)
+		"hangar":
+			# Gebogen golfplaten dak: strepen dwars op de lengte
+			ci.draw_rect(r, kleur)
+			for x in range(int(r.position.x) + 10, int(r.end.x), 14):
+				ci.draw_line(Vector2(x, r.position.y), Vector2(x, r.end.y), kleur.darkened(0.25), 2)
+			ci.draw_rect(Rect2(r.position.x, r.get_center().y - 3, r.size.x, 6), Color(1, 1, 1, 0.2))
+			ci.draw_rect(r, kleur.darkened(0.5), false, 3)
+			_tekst(ci, Vector2(r.position.x, r.get_center().y + 10), r.size.x, "HANGAR", 20)
 
 
 ## Een boom van bovenaf: donkere rand, de kruin, en licht aan de kant van de zon (linksboven).

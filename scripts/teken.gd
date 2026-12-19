@@ -80,6 +80,9 @@ static func poppetje(ci: CanvasItem, p: Vector2, hoek: float, loop: float, o: Di
 
 
 static func vliegtuig(ci: CanvasItem, p: Vector2, hoek: float, kleur: Color, hoogte: float, politie := false, schaal := 1.0) -> void:
+	if kleur == Stad.JET_KLEUR:
+		straaljager(ci, p, hoek, hoogte)
+		return
 	var k := (1 + 0.4 * hoogte) * schaal
 	var sh := hoogte * 45 * schaal
 	var schaduw := Color(0, 0, 0, 0.25)
@@ -99,6 +102,29 @@ static func vliegtuig(ci: CanvasItem, p: Vector2, hoek: float, kleur: Color, hoo
 		var fl := int(Time.get_ticks_msec() / 250.0) % 2 == 1
 		ci.draw_circle(Vector2(2, -27), 3, Color("#ff3030") if fl else Color("#3070ff"))
 		ci.draw_circle(Vector2(2, 27), 3, Color("#3070ff") if fl else Color("#ff3030"))
+	ci.draw_set_transform(Vector2.ZERO, 0)
+
+
+## Een straaljager: puntige neus, driehoekige (delta)vleugels en twee staartvinnen.
+static func straaljager(ci: CanvasItem, p: Vector2, hoek: float, hoogte: float) -> void:
+	var k := 1 + 0.4 * hoogte
+	var sh := hoogte * 45
+	var romp := PackedVector2Array([Vector2(34, 0), Vector2(20, -4), Vector2(-24, -5), Vector2(-28, 0), Vector2(-24, 5), Vector2(20, 4)])
+	var vleugels := PackedVector2Array([Vector2(10, 0), Vector2(-16, -26), Vector2(-24, -26), Vector2(-20, 0), Vector2(-24, 26), Vector2(-16, 26)])
+	ci.draw_set_transform(p + Vector2(sh, sh * 0.8), hoek, Vector2(k, k))
+	ci.draw_colored_polygon(vleugels, Color(0, 0, 0, 0.25))
+	ci.draw_colored_polygon(romp, Color(0, 0, 0, 0.25))
+	ci.draw_set_transform(p, hoek, Vector2(k, k))
+	var kleur := Stad.JET_KLEUR
+	vorm(ci, vleugels, kleur.darkened(0.15), RAND)
+	vorm(ci, PackedVector2Array([Vector2(-18, -4), Vector2(-28, -13), Vector2(-30, -13), Vector2(-26, -3)]), kleur.darkened(0.3), RAND)
+	vorm(ci, PackedVector2Array([Vector2(-18, 4), Vector2(-28, 13), Vector2(-30, 13), Vector2(-26, 3)]), kleur.darkened(0.3), RAND)
+	vorm(ci, romp, kleur, RAND)
+	ci.draw_colored_polygon(ellips(Vector2(16, 0), Vector2(7, 2.6), 12), Color("#ffcf5a"))  # cockpit
+	ci.draw_circle(Vector2(-24, -12), 2, Color("#e8412c"))
+	ci.draw_circle(Vector2(-24, 12), 2, Color("#e8412c"))
+	if hoogte > 0:
+		ci.draw_colored_polygon(ellips(Vector2(-34, 0), Vector2(6, 2.5), 10), Color(1.0, 0.6, 0.2, 0.8))  # uitlaatvlam
 	ci.draw_set_transform(Vector2.ZERO, 0)
 
 

@@ -163,8 +163,8 @@ func _lamp_plekken(z: Rect2) -> Array[Vector2]:
 	var uit: Array[Vector2] = []
 	var x0 := maxi(0, floori(z.position.x / T))
 	var y0 := maxi(0, floori(z.position.y / T))
-	var x1 := mini(Stad.N - 1, floori(z.end.x / T))
-	var y1 := mini(Stad.N - 1, floori(z.end.y / T))
+	var x1 := mini(Stad.NX - 1, floori(z.end.x / T))
+	var y1 := mini(Stad.NY - 1, floori(z.end.y / T))
 	for y in range(y0, y1 + 1):
 		var b := y % 8
 		if b != 2 and b != 7:

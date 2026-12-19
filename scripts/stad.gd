@@ -7,8 +7,11 @@ extends RefCounted
 ## ziet de stad er precies hetzelfde uit als in het origineel.
 
 const T := 56   ## grootte van één tegel in pixels
-const N := 90   ## aantal tegels in de breedte en hoogte
-const NB := 11  ## aantal bouwblokken per rij
+const NX := 130 ## aantal tegels in de breedte (de oude stad is 90 breed, daarnaast ligt Oost)
+const NY := 90  ## aantal tegels in de hoogte
+const N_OUD := 90  ## breedte van de oude stad
+const NB := 11  ## aantal bouwblokken per rij in de oude stad
+const NB_X := 16  ## aantal bouwblokken per rij, met Oost erbij
 const WM := 6   ## breedte van de zee rond de stad (in tegels)
 
 ## Het circuit (in tegels)
@@ -21,6 +24,16 @@ const ISL_X0 := -5
 const ISL_Y0 := 41
 const ISL_X1 := -2
 const ISL_Y1 := 47
+
+## Het nieuwe deel (Oost), in tegels: rechthoeken als Rect2i(x, y, breedte, hoogte)
+const LUCHTHAVEN := Rect2i(106, 2, 24, 38)   ## grote luchthaven rechtsboven
+const BASIS := Rect2i(106, 50, 24, 38)       ## militair vliegveld rechtsonder
+const LH_BAAN := Rect2i(123, 4, 4, 34)       ## landingsbaan van de luchthaven
+const BASIS_BAAN := Rect2i(124, 52, 4, 34)   ## landingsbaan van de basis
+
+## Een straaljager is een vliegtuig met precies deze kleur (zo gaat hij vanzelf mee
+## bij instappen, uitstappen en opslaan). Weergaven tekenen hem dan als straaljager.
+const JET_KLEUR := Color("#5b6573")
 
 ## Soorten tegels
 enum { WEG = 0, STOEP = 1, GEBOUW = 2, PARK = 3, WATER = 4, VLIEGVELD = 5, CIRCUIT = 6, MUUR = 9 }
@@ -51,6 +64,10 @@ const GEEN_PARK := [
 
 var tiles := PackedByteArray()
 var blokken: Array[Dictionary] = []
+## Gebouwen in Oost (zelfde lijst voor 2D en 3D): rect (pixels), h (hoogte in pixels),
+## kleur, soort ("toren", "huis", "terminal", "verkeerstoren", "hangar"), dak (kleur), zaad (0..1)
+var extra: Array[Dictionary] = []
+var tuinen: Array[Rect2] = []   ## grasvelden achter de huizen (pixels)
 var _seed := 7
 
 
@@ -61,10 +78,10 @@ func rnd() -> float:
 
 
 func _init() -> void:
-	tiles.resize(N * N)
+	tiles.resize(NX * NY)
 	# 1. Wegen (elke 8 tegels een weg van 2 breed), stoepen en gebouwen
-	for y in N:
-		for x in N:
+	for y in NY:
+		for x in NX:
 			var t := GEBOUW
 			if x % 8 < 2 or y % 8 < 2:
 				t = WEG
@@ -73,7 +90,7 @@ func _init() -> void:
 				var b := y % 8
 				if a == 2 or a == 7 or b == 2 or b == 7:
 					t = STOEP
-			tiles[y * N + x] = t
+			tiles[y * NX + x] = t
 
 	# 2. Bouwblokken: parken, gekleurde gebouwen en bijzondere gebouwen
 	for by in NB:
@@ -130,19 +147,77 @@ func _init() -> void:
 			if park:
 				for y in range(y0, y0 + 4):
 					for x in range(x0, x0 + 4):
-						tiles[y * N + x] = PARK
+						tiles[y * NX + x] = PARK
 			if soort == "vliegveld":
 				for y in range(y0 - 1, y0 + 5):
 					for x in range(x0 - 1, x0 + 5):
-						tiles[y * N + x] = VLIEGVELD
+						tiles[y * NX + x] = VLIEGVELD
 
 	# 3. Vliegveld en circuit
 	for y in range(50, 56):
 		for x in range(74, 88):
-			tiles[y * N + x] = VLIEGVELD
+			tiles[y * NX + x] = VLIEGVELD
 	for y in range(CY0, CY0 + CS):
 		for x in range(CX0, CX0 + CS):
-			tiles[y * N + x] = CIRCUIT
+			tiles[y * NX + x] = CIRCUIT
+	_maak_oost()
+
+
+## Oost: wolkenkrabbers, een huizenwijk, de grote luchthaven en het militaire vliegveld.
+## Met een eigen random-generator, zodat de oude stad (en alles wat seed 7 daarna doet) gelijk blijft.
+func _maak_oost() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 2024
+	var s := 4.0 * T
+	var glas := ["#6b8fb5", "#4a6a8a", "#8ab4d4", "#2f4f6f", "#a8c0d0", "#5d7f99", "#c9d6df", "#3b5b7b"]
+	var gevels := ["#f4e4c1", "#e9c9a7", "#cfe0e8", "#f2d0d0", "#dfe8c9", "#fff3d6", "#d8d0e8"]
+	var daken := ["#a4442f", "#7a3b2b", "#4b5563", "#8a5a3a", "#2f4858"]
+	for by in NY / 8:
+		for bx in range(NB, NB_X):
+			var x0 := bx * 8 + 3
+			var y0 := by * 8 + 3
+			var blok := Rect2i(x0 - 1, y0 - 1, 6, 6)
+			if LUCHTHAVEN.intersects(blok) or BASIS.intersects(blok):
+				continue
+			var px := x0 * T
+			var py := y0 * T
+			if bx <= 12 and by <= 4:
+				# Wolkenkrabbers: één hoge toren of twee slanke torens
+				if r.randf() < 0.55:
+					var h := r.randf_range(300, 560)
+					extra.append({"rect": Rect2(px + 10, py + 10, s - 20, s - 20), "h": h, "kleur": Color(glas[r.randi() % glas.size()]),
+						"soort": "toren", "zaad": r.randf(), "dak": Color("#3a4250")})
+				else:
+					for k in 2:
+						var h := r.randf_range(220, 480)
+						extra.append({"rect": Rect2(px + 8 + k * s / 2, py + 8 + r.randf_range(0, 40), s / 2 - 16, s - 56), "h": h,
+							"kleur": Color(glas[r.randi() % glas.size()]), "soort": "toren", "zaad": r.randf(), "dak": Color("#3a4250")})
+			else:
+				# Huizenwijk: vier huizen met een tuin per blok
+				tuinen.append(Rect2(px, py, s, s))
+				for k in 4:
+					var lot := Rect2(px + (k % 2) * s / 2, py + (k / 2) * s / 2, s / 2, s / 2)
+					var huis := Rect2(lot.position + Vector2(18, 16 if k < 2 else 30), Vector2(lot.size.x - 36, lot.size.y - 46))
+					extra.append({"rect": huis, "h": r.randf_range(30, 40), "kleur": Color(gevels[r.randi() % gevels.size()]),
+						"soort": "huis", "zaad": r.randf(), "dak": Color(daken[r.randi() % daken.size()])})
+	# Luchthaven en basis: vliegveldgrond met gebouwen
+	for gebied in [LUCHTHAVEN, BASIS]:
+		for y in range(gebied.position.y, gebied.end.y):
+			for x in range(gebied.position.x, gebied.end.x):
+				tiles[y * NX + x] = VLIEGVELD
+	_gebouw_op(Rect2i(107, 9, 4, 24), 64, Color("#cfe0ea"), "terminal", Color("#6b7280"))
+	_gebouw_op(Rect2i(108, 4, 2, 2), 170, Color("#e5e7eb"), "verkeerstoren", Color("#5df2ff"))
+	for k in 4:
+		_gebouw_op(Rect2i(107, 53 + k * 8, 4, 4), 62, Color("#6b7a5a"), "hangar", Color("#56634a"))
+	_gebouw_op(Rect2i(108, 85, 2, 2), 120, Color("#9ca38f"), "verkeerstoren", Color("#7dff8a"))
+
+
+## Een gebouw op vliegveldgrond: de tegels worden weer vast.
+func _gebouw_op(t: Rect2i, h: float, kleur: Color, soort: String, dak: Color) -> void:
+	for y in range(t.position.y, t.end.y):
+		for x in range(t.position.x, t.end.x):
+			tiles[y * NX + x] = GEBOUW
+	extra.append({"rect": Rect2(t.position * T, t.size * T).grow(-6), "h": h, "kleur": kleur, "soort": soort, "zaad": 0.5, "dak": dak})
 
 
 func _bijzonder_gebouw(bx: int, by: int) -> String:
@@ -165,12 +240,12 @@ func _bijzonder_gebouw(bx: int, by: int) -> String:
 
 ## Soort tegel op tegelpositie (x, y). Buiten de stad is het zee of een muur.
 func tegel(x: int, y: int) -> int:
-	if x < 0 or y < 0 or x >= N or y >= N:
+	if x < 0 or y < 0 or x >= NX or y >= NY:
 		if x >= ISL_X0 and x <= ISL_X1 and y >= ISL_Y0 and y <= ISL_Y1:
 			return MUUR
-		var d := maxi(-x if x < 0 else x - N + 1, -y if y < 0 else y - N + 1)
+		var d := maxi(-x if x < 0 else x - NX + 1, -y if y < 0 else y - NY + 1)
 		return WATER if d <= WM else MUUR
-	return tiles[y * N + x]
+	return tiles[y * NX + x]
 
 
 ## Soort tegel op een positie in pixels.
@@ -179,7 +254,7 @@ func tegel_op(p: Vector2) -> int:
 
 
 func is_weg(x: int, y: int) -> bool:
-	return x >= 0 and y >= 0 and x < N and y < N and tiles[y * N + x] == WEG
+	return x >= 0 and y >= 0 and x < NX and y < NY and tiles[y * NX + x] == WEG
 
 
 static func is_vast(t: int) -> bool:
