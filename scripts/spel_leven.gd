@@ -8,7 +8,7 @@ const ZIEKENHUIS_AUTO := Vector2(25 * T + T / 2.0, 22 * T + T / 2.0)
 const THUIS_AUTO := Vector2(9 * T + T / 2.0, 12 * T + T / 2.0)
 const GEVANGENIS_DEUR := Vector2(82 * T + T / 2.0, 13 * T + T / 2.0)
 const GEVANGENIS_WEG := Vector2i(81, 13)
-const GYM := Vector2(31 * T + T / 2.0, 15 * T + T / 2.0)
+const GYM := Vector2(31 * T + 16, 14.5 * T)  ## voor de deur van de sportschool
 const FASTFOOD := Vector2(92 * T, 42 * T + T / 2.0)   ## deur van Turbo Burger (op de stoep boven het blok)
 const RCSHOP := Vector2(45 * T + T / 2.0, 15 * T + T / 2.0)
 const BANK := Vector2(50 * T + T / 2.0, 53 * T + T / 2.0)
@@ -17,10 +17,12 @@ const RHUIS := Vector2(18 * T + T / 2.0, 53 * T + T / 2.0)
 const STEIGER := Vector2(T / 2.0, 44 * T + T / 2.0)
 const MISSIEBORD := Vector2(10 * T + T / 2.0, 5 * T + T / 2.0)
 const BRIEVENBUS := Vector2(10 * T + T / 2.0, 13 * T + T / 2.0)
-const HANGAR := Vector2(74 * T + T / 2.0, 55 * T + T / 2.0)
-const VLIEGTUIG_PLEK := Vector2(79 * T, 55 * T)
-const HELIPLATFORMS := [Vector2(82.6 * T, 55 * T), Vector2(84.6 * T, 55 * T), Vector2(86.6 * T, 55 * T)]
-const HELIWINKEL := Vector2(83.5 * T, 51.2 * T)
+## Luchthaven (Oost): hangar, heliwinkel en heliplatforms. Het kleine vliegveld is nu een parkeerplaats.
+const HANGAR := Vector2(111 * T + 18, 36 * T)        ## deur van de hangar (oostkant), hier koop je een vliegtuig
+const VLIEGTUIG_PLEK := Vector2(116 * T, 35.6 * T)   ## daar staat je gekochte vliegtuig
+const HELIPLATFORMS := [Vector2(113.5 * T, 6.5 * T), Vector2(116.5 * T, 6.5 * T), Vector2(119.5 * T, 6.5 * T)]
+const HELIWINKEL := Vector2(111 * T, 7.6 * T)
+const TERMINAL := Vector2(106 * T - 14, 21 * T)      ## ingang van de terminal, aan de straat
 
 ## Upgrades in de garage: prijs per niveau
 const UPS := [

@@ -91,8 +91,9 @@ func _physics_process(_delta: float) -> void:
 		toeter_t -= 1
 	_route_tik()
 	_wereld_tik()
-	_trein_tik()
-	_bus_tik()
+	if thuisland():
+		_trein_tik()
+		_bus_tik()
 	_politie_vliegtuig_tik()
 	_val_vliegtuig_tik()
 	_ped_botsingen()
@@ -109,6 +110,10 @@ func _physics_process(_delta: float) -> void:
 	if not te_voet:
 		if _deur("hangar_auto", HANGAR, 34, 70):
 			koop_vliegtuig()
+	_pak_munten()
+	if not thuisland():
+		_werk_hint_bij()
+		return
 	_garages_tik()
 	if not te_voet and not is_lucht(soort):
 		if _deur("garage", GARAGE, 34, 70):
@@ -119,7 +124,6 @@ func _physics_process(_delta: float) -> void:
 				melding.emit("Stap uit (E) en loop naar binnen")
 		elif pos.distance_to(WINKEL) > 90 and pos.distance_to(THUIS) > 90:
 			sloten["deur_hint"] = false
-	_pak_munten()
 	_missie_tik()
 	_race_tik()
 	_taxi_tik()
@@ -183,7 +187,71 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## Bij welke deur sta je? Dan ga je naar binnen (of gebeurt er iets anders).
+## Alle deuren die je in 2D en 3D ziet: {"pos" (midden van de deur, tegen de muur), "uit" (richting naar de straat),
+## "breed" (in pixels), "kleur", "soort" ("deur", "dubbel", "garage" of "hangar")}. Wordt één keer berekend.
+var _deuren: Array = []
+
+func deuren() -> Array:
+	if not _deuren.is_empty():
+		return _deuren
+	var lijst := [[THUIS, "#7a3b2b", "deur"], [WINKEL, "#a21caf", "dubbel"], [ZIEKENHUIS, "#e8412c", "dubbel"],
+		[GARAGE, "#0e7490", "garage"], [GYM, "#ff9f1c", "dubbel"], [BANK, "#14532d", "dubbel"], [VILLA, "#111827", "dubbel"],
+		[RHUIS, "#c2410c", "deur"], [GEVANGENIS_DEUR, "#4b5563", "dubbel"], [HANGAR, "#6b4a2a", "hangar"],
+		[TERMINAL, "#2f80ed", "dubbel"], [DEPOT, "#ff8a1f", "garage"]]
+	for h in INBRAAK_HUIZEN:
+		lijst.append([h, "#5b3a29", "deur"])
+	if not thuisland():
+		lijst = [[HANGAR, "#6b4a2a", "hangar"], [TERMINAL, "#2f80ed", "dubbel"]]
+	var breedtes := {"deur": 22.0, "dubbel": 36.0, "garage": 48.0, "hangar": 90.0}
+	for d in lijst:
+		var p: Vector2 = d[0]
+		# Zoek de dichtstbijzijnde muur: loop in vier richtingen tot er een gebouw is
+		var beste := 9999.0
+		var richting := Vector2.ZERO
+		for r: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
+			var k := 0.0
+			while k < T * 1.6:
+				if stad.tegel_op(p + r * k) == Stad.GEBOUW:
+					break
+				k += 2.0
+			if k < beste:
+				beste = k
+				richting = r
+		if beste >= T * 1.6:
+			continue
+		# Gebouwen staan een paar pixels binnen hun tegels
+		var muur := p + richting * (beste + 5.0)
+		_deuren.append({"pos": muur, "uit": -richting, "breed": breedtes[d[2]], "kleur": Color(d[1]), "soort": d[2]})
+	return _deuren
+
+
+## Na de vlucht: naar een ander land. We slaan op en main laadt de wereld opnieuw (met de kaart van dat land).
+## Een static var blijft bewaard bij het opnieuw laden: zo weet het spel dat je net geland bent.
+static var aankomst := false
+
+func reis_naar(n: int) -> void:
+	Stad.land = n
+	aankomst = true
+	ticket = -1
+	controle = 0
+	kamer = ""
+	opslaan()
+	reizen.emit()
+
+
 func _check_deuren() -> void:
+	# Luchthaven: in elk land
+	if _deur("heliwinkel", HELIWINKEL, 30, 60):
+		koop_heli()
+	if _deur("hangar", HANGAR, 30, 60):
+		koop_vliegtuig()
+	if _deur("terminal", TERMINAL, 32, 60):
+		if missie != null or race != null:
+			melding.emit("Eerst je missie of race afmaken!")
+		else:
+			ga_binnen("terminal")
+	if not thuisland():
+		return
 	if _deur("thuis", THUIS, 32, 50):
 		if personage == 0 or missie_mag_huizen():
 			ga_binnen("home")
@@ -194,14 +262,10 @@ func _check_deuren() -> void:
 		if _deur("station%d" % i, stations[i].pos, 26, 60) and trein_rit == null:
 			station_nu = i
 			paneel.emit("station")
-	if _deur("heliwinkel", HELIWINKEL, 30, 60):
-		koop_heli()
 	if pos.distance_to(BRIEVENBUS) < 30 and not brievenbus.is_empty():
 		haal_post()
 	if _deur("gym", GYM, 30, 60):
 		ga_binnen("gym")
-	if _deur("hangar", HANGAR, 30, 60):
-		koop_vliegtuig()
 	for i in INBRAAK_HUIZEN.size():
 		if _deur("inbraak%d" % i, INBRAAK_HUIZEN[i], 30, 60):
 			if inbraak_dag[i] == dag():
@@ -248,7 +312,7 @@ func _werk_hint_bij() -> void:
 		var eigen := _dichtstbijzijnde_eigen_auto()
 		if not eigen.is_empty():
 			if eigen.get("steel", false):
-				hint = "E: helikopter stelen" if eigen.soort == "heli" else ("E: straaljager stelen" if eigen.kleur == Stad.JET_KLEUR else "E: vliegtuig stelen")
+				hint = "E: auto stelen" if eigen.soort == "auto" else ("E: helikopter stelen" if eigen.soort == "heli" else ("E: straaljager stelen" if eigen.kleur == Stad.JET_KLEUR else ("E: passagiersvliegtuig stelen" if eigen.kleur == Stad.JUMBO_KLEUR else "E: vliegtuig stelen")))
 			else:
 				hint = "E: instappen"
 		elif _dichtstbijzijnde_verkeer() >= 0:
@@ -317,7 +381,7 @@ func wissel_auto() -> void:
 		eigen_vliegtuig = eigen.get("eigen", false)
 		if eigen.get("steel", false):
 			voeg_ster_toe()
-			melding.emit("Helikopter gestolen!" if soort == "heli" else ("Straaljager gestolen! Die is supersnel." if auto_kleur == Stad.JET_KLEUR else "Vliegtuig gestolen!"))
+			melding.emit("Auto gestolen!" if soort == "auto" else ("Helikopter gestolen!" if soort == "heli" else ("Straaljager gestolen! Die is supersnel." if auto_kleur == Stad.JET_KLEUR else ("Passagiersvliegtuig gestolen! Hij is groot en log." if auto_kleur == Stad.JUMBO_KLEUR else "Vliegtuig gestolen!"))))
 		if soort == "heli" and not sloten.get("heli_hint", false):
 			sloten["heli_hint"] = true
 			melding.emit("Houd SPATIE in om op te stijgen. Laat los en stop om te landen.")
@@ -375,6 +439,11 @@ func _einde(s: String) -> void:
 	_einde_soort = s
 	_raak_teller = 0
 	stop_auto_rijden()
+	if not thuisland():
+		var boete := roundi(geld * 0.3)
+		geld -= boete
+		gepakt.emit("K.O.!" if s == "ko" else "GEPAKT!", "Je wordt het land uitgezet en teruggevlogen naar Turbo Stad. Kosten: €%d" % boete)
+		return
 	if s == "ko":
 		var kwijt := mini(geld, 50)
 		geld -= kwijt
@@ -392,6 +461,14 @@ func _einde(s: String) -> void:
 
 ## Na "GEPAKT!" of "K.O.!": naar de gevangenis, het bureau of het ziekenhuis.
 func na_einde() -> void:
+	if not thuisland():
+		# In het buitenland: geen cel of ziekenhuis, je wordt teruggevlogen naar Turbo Stad
+		_over = false
+		gezocht = 0
+		politie.clear()
+		leven = maxf(leven, 60)
+		reis_naar(0)
+		return
 	if _naar_cel_na_einde:
 		start_gevangenis(_eiland_na_einde)
 	else:
@@ -634,6 +711,8 @@ func _race_tik() -> void:
 # ------------------------------------------------------------------ personages
 
 func personage_vrij(i: int) -> bool:
+	if not thuisland():
+		return i == personage  # de anderen zijn thuis in Turbo Stad
 	return i == 0 or (i == 1 and missies_klaar >= 1) or (i == 2 and missies_klaar >= 4)
 
 
@@ -853,7 +932,7 @@ func _maak_missies() -> void:
 			m_doel = null
 			return "win" if gezocht == 0 else "",
 		"txt": func(_m): return "Raak de politie kwijt (%d sterren)" % gezocht})
-	MIS.append({"n": "Vliegshow", "r": 350, "lim": 240, "d": "Vlieg met een vliegtuig door 5 ringen boven de stad. Een vliegtuig vind je op het vliegveld.",
+	MIS.append({"n": "Vliegshow", "r": 350, "lim": 240, "d": "Vlieg met een vliegtuig door 5 ringen boven de stad. Een vliegtuig vind je op de luchthaven.",
 		"setup": func(m):
 			m.pts = _ringen()
 			m.k = 0
@@ -1013,7 +1092,7 @@ func _maak_missies() -> void:
 				m_doel = null
 				if personage == 2:
 					m.st = 4
-					melding.emit("Bram: pak een helikopter op het vliegveld en vlieg naar Ronnie!")
+					melding.emit("Bram: pak een helikopter op de luchthaven en vlieg naar Ronnie!")
 			else:
 				if personage != 2:
 					m_doel = null
@@ -1030,7 +1109,7 @@ func _maak_missies() -> void:
 				2: return "Rij met een auto naar het verzamelpunt" if personage == 1 else "Wissel naar Rappe Ronnie (C)"
 				3: return "Wissel naar Baas Bram (C)"
 			if personage != 2: return "Wissel naar Baas Bram (C)"
-			return "Vlieg naar Ronnie en land naast hem" if not te_voet and soort == "heli" else "Pak een helikopter op het vliegveld"})
+			return "Vlieg naar Ronnie en land naast hem" if not te_voet and soort == "heli" else "Pak een helikopter op de luchthaven"})
 
 
 func _weg_plek_dichtbij() -> Vector2:
@@ -1104,7 +1183,7 @@ func _missie_mislukt(waarom: String) -> void:
 ## Bij de start: in de verhaalmodus belt Bram meteen met een klus.
 func begin_modus() -> void:
 	nieuwe_opdracht()
-	if not verkenmodus and missie == null and missies_klaar < MIS.size():
+	if thuisland() and not verkenmodus and missie == null and missies_klaar < MIS.size():
 		melding.emit("Baas Bram belt: Ik heb meteen een klus voor je!")
 		get_tree().create_timer(1.6).timeout.connect(func():
 			if missie == null and kamer == "" and not _over:
@@ -1155,7 +1234,7 @@ func opslaan() -> void:
 		"upgrades": upgrades, "voorraad": voorraad, "vliegtuig": heb_vliegtuig, "heli": heb_heli, "outfit": outfit,
 		"rugtas": rugtas, "verkennen": verkenmodus, "ronnie_huis": ronnie_huis, "garages": g, "personage": personage,
 		"personages": p, "naam": namen[0], "post": post, "rc": rc_bezit, "rc_keuze": rc_keuze, "rc_dag": rc_dag,
-		"chat": chat, "ongelezen": ongelezen, "fit": fit, "t": Time.get_unix_time_from_system()}
+		"chat": chat, "ongelezen": ongelezen, "fit": fit, "land": Stad.land, "ticket": ticket, "t": Time.get_unix_time_from_system()}
 	var f := FileAccess.open(opslag_pad(opslag), FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(d))
@@ -1220,4 +1299,14 @@ func laad(n: int) -> bool:
 		heb_heli = true
 		geparkeerd.append({"pos": HELIPLATFORMS[2], "hoek": -PI / 2, "type": "sedan", "kleur": auto_kleur, "soort": "heli", "hp": 100, "eigen": true})
 	verkenmodus = d.get("verkennen", verkenmodus)
+	ticket = int(d.get("ticket", -1))
+	if aankomst or not thuisland():
+		# Net geland (of een opgeslagen spel in het buitenland): je staat buiten bij de terminal
+		pos = TERMINAL + Vector2(-40, 0)
+		hoek = PI
+		te_voet = true
+		soort = "auto"
+		hoogte = 0
+		mijn_auto = null
+		aankomst = false
 	return true

@@ -72,7 +72,8 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0)
 
 	# Missiebord, missiedoel en taxibestemming
-	if not spel.verkenmodus:
+	var thuis := Spel.thuisland()
+	if not spel.verkenmodus and thuis:
 		_ring(Spel.MISSIEBORD, 22 + sin(tt) * 3, Color("#c77dff"), "M", 24)
 	if spel.m_doel != null:
 		var pr := 30 + sin(tt * 1.5) * 6
@@ -87,7 +88,7 @@ func _draw() -> void:
 		_ring(spel.rit.doel, 30 + sin(tt * 1.5) * 5, Color("#7dff8a"), "TAXI", 14)
 
 	# Eigen garages, inbraakhuizen, bank, villa en het huis van Ronnie
-	for g in spel.garages:
+	for g in (spel.garages if thuis else []):
 		if not zicht.has_point(g.pos) or (g.eigenaar == 1 and not spel.ronnie_huis):
 			continue
 		draw_rect(Rect2(g.pos - Vector2(26, 22), Vector2(52, 44)), Color("#4b5563"))
@@ -96,16 +97,17 @@ func _draw() -> void:
 		draw_rect(Rect2(g.pos - Vector2(26, 22), Vector2(52, 44)), Color("#7dff8a") if spel._eigen_garage_ok(g) else Color("#6b7280"), false, 3)
 		Teken.tekst(self, g.pos + Vector2(0, -30), "GARAGE %d/3" % g.autos.size(), 11)
 	var vandaag := spel.dag()
-	for i in Spel.INBRAAK_HUIZEN.size():
+	for i in (Spel.INBRAAK_HUIZEN.size() if thuis else 0):
 		var hp: Vector2 = Spel.INBRAAK_HUIZEN[i]
 		var klaar: bool = spel.inbraak_dag[i] == vandaag
 		_stippelcirkel(hp, 18, Color("#9ca3af") if klaar else Color("#e8412c"), "" if klaar else "inbraak", 11)
-	if zicht.has_point(Spel.BANK):
+	if thuis and zicht.has_point(Spel.BANK):
 		draw_arc(Spel.BANK, 20, 0, TAU, 32, Color("#14532d"), 4)
 		Teken.tekst(self, Spel.BANK, "€", 16, Color("#14532d"))
-	_stippelcirkel(Spel.VILLA, 20, Color("#ffd23f"))
-	_stippelcirkel(Spel.RHUIS, 20, Color("#ff8a1f"))
-	_ring(Spel.RACE_START, 24 + sin(tt) * 3, Color("#ff8a1f"), "RACE", 13)
+	if thuis:
+		_stippelcirkel(Spel.VILLA, 20, Color("#ffd23f"))
+		_stippelcirkel(Spel.RHUIS, 20, Color("#ff8a1f"))
+		_ring(Spel.RACE_START, 24 + sin(tt) * 3, Color("#ff8a1f"), "RACE", 13)
 
 	# Racers op het circuit
 	if spel.race != null:
@@ -197,7 +199,8 @@ func _draw() -> void:
 		draw_string(font, plek, t.tekst, HORIZONTAL_ALIGNMENT_CENTER, 200, 18, Color.WHITE)
 
 	# Winkeldeur
-	_stippelcirkel(Spel.WINKEL, 24 + sin(tijd) * 3, Color("#ffd23f"), "€", 22)
+	if Spel.thuisland():
+		_stippelcirkel(Spel.WINKEL, 24 + sin(tijd) * 3, Color("#ffd23f"), "€", 22)
 
 	# Turbovlam
 	if not spel.te_voet and spel.boost_actief and not Spel.is_lucht(spel.soort):
@@ -219,13 +222,10 @@ func _draw() -> void:
 
 	# Vaste plekken: hangar, garage, heliwinkel, RC-shop, sportschool, ziekenhuis, thuis
 	_stippelcirkel(Spel.HANGAR, 22 + sin(tijd) * 3, Color("#ffd23f"), "€400", 12)
-	_stippelcirkel(Spel.GARAGE, 24 + sin(tijd) * 3, Color("#5df2ff"), "garage")
 	_stippelcirkel(Spel.HELIWINKEL, 24 + sin(tijd) * 3, Color("#ffd23f"), "heli €300", 12)
-	_stippelcirkel(Spel.GYM, 22 + sin(tijd) * 3, Color("#ff9f1c"), "gym")
-	_stippelcirkel(Spel.ZIEKENHUIS, 20 + sin(tijd) * 3, Color("#ff4d5e"), "+", 20)
-	_stippelcirkel(Spel.THUIS, 20 + sin(tijd) * 3, Color("#7dff8a"), "deur")
-	for st in spel.stations:
-		_stippelcirkel(st.pos, 22 + sin(tijd * 3.3) * 3, Color("#ff5dd2"), "trein")
+	_stippelcirkel(Spel.TERMINAL, 24 + sin(tijd) * 3, Color("#2f80ed"), "vluchten", 12)
+	if Spel.thuisland():
+		_teken_thuis_plekken(tijd)
 
 	# Wrakken met rook, en rook uit je kapotte auto
 	for w in spel.wrakken:
@@ -251,7 +251,8 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0)
 
 	_teken_route()
-	_teken_brievenbus(tijd)
+	if Spel.thuisland():
+		_teken_brievenbus(tijd)
 	_teken_treinen(zicht)
 
 	# Vliegen
@@ -516,3 +517,13 @@ func _ellips(midden: Vector2, straal: Vector2, stappen := 20) -> PackedVector2Ar
 func _rand_rect(r: Rect2, kleur: Color) -> void:
 	draw_rect(r, kleur)
 	draw_rect(r, KLEUR_RAND, false, 2)
+
+
+## Vaste plekken die er alleen in Turbo Stad zijn.
+func _teken_thuis_plekken(tijd: float) -> void:
+	_stippelcirkel(Spel.GARAGE, 24 + sin(tijd) * 3, Color("#5df2ff"), "garage")
+	_stippelcirkel(Spel.GYM, 22 + sin(tijd) * 3, Color("#ff9f1c"), "gym")
+	_stippelcirkel(Spel.ZIEKENHUIS, 20 + sin(tijd) * 3, Color("#ff4d5e"), "+", 20)
+	_stippelcirkel(Spel.THUIS, 20 + sin(tijd) * 3, Color("#7dff8a"), "deur")
+	for st in spel.stations:
+		_stippelcirkel(st.pos, 22 + sin(tijd * 3.3) * 3, Color("#ff5dd2"), "trein")

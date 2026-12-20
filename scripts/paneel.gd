@@ -51,6 +51,9 @@ func open(nieuw: String) -> void:
 	if nieuw == "missie" and spel.volgende_missie() == null:
 		spel.melding.emit("Je hebt alle missies gedaan. Je bent de koning van Turbo Stad!")
 		return
+	if nieuw in ["missie", "race", "personages", "garage"] and not Spel.thuisland():
+		spel.melding.emit("Dat kan alleen thuis in Turbo Stad")
+		return
 	if nieuw == "personages" and (spel.kamer != "" or spel.gevangenis != null):
 		spel.melding.emit("Wisselen kan alleen buiten")
 		return
@@ -104,7 +107,7 @@ func _rand(kleur: Color, breedte := 460) -> void:
 	_doos.add_theme_stylebox_override("panel", sb)
 	_doos.custom_minimum_size = Vector2(breedte, 0)
 	var scroll: ScrollContainer = _doos.get_child(0)
-	scroll.custom_minimum_size = Vector2(breedte - 40, mini(560, int(get_viewport().get_visible_rect().size.y) - 80))
+	scroll.custom_minimum_size.x = breedte - 40
 
 
 func _titel(t: String, kleur: Color) -> void:
@@ -196,6 +199,19 @@ func _bouw() -> void:
 	_wis()
 	call("_bouw_" + soort)
 	_focus_eerste()
+	_pas_hoogte_aan()
+
+
+## Het venster is zo hoog als de inhoud (met een maximum, daarboven kun je scrollen).
+## Even wachten tot de teksten zijn afgebroken, anders klopt de hoogte nog niet.
+func _pas_hoogte_aan() -> void:
+	var scroll: ScrollContainer = _doos.get_child(0)
+	var max_h := mini(560, int(get_viewport().get_visible_rect().size.y) - 80)
+	for i in 2:
+		await get_tree().process_frame
+		if not is_instance_valid(_inhoud):
+			return
+		scroll.custom_minimum_size.y = minf(_inhoud.get_combined_minimum_size().y, max_h)
 
 
 # ------------------------------------------------------------------ kluis
@@ -463,6 +479,22 @@ func _bouw_missie() -> void:
 	_knop("Later", sluit, false, Color("#d6203a"), g)
 
 
+func _bouw_tickets() -> void:
+	_rand(Color("#2f80ed"), 460)
+	_titel("Turbo Air", Color("#2f80ed"))
+	_tekst("Waar wil je heen? Je hebt €%d." % spel.geld, Color.WHITE, 16)
+	if spel.ticket >= 0:
+		_tekst("Je hebt al een ticket naar %s. Ga door de beveiliging!" % Stad.LANDEN[spel.ticket].naam, Color("#7dff8a"))
+	for i in Stad.LANDEN.size():
+		if i == Stad.land:
+			continue
+		var l: Dictionary = Stad.LANDEN[i]
+		_rij(("✈ " if i != 0 else "🏠 ") + l.naam, l.uitleg, "€%d" % l.prijs, func():
+			spel.koop_ticket(i)
+			sluit(), spel.geld < l.prijs or spel.ticket == i)
+	_knop("Sluiten", sluit, false, Color("#d6203a"))
+
+
 func _bouw_race() -> void:
 	_rand(Color("#ff8a1f"), 440)
 	_titel("Turbo Circuit", Color("#ff8a1f"))
@@ -559,7 +591,9 @@ func _teken_kaart() -> void:
 	var plekken := [[Spel.THUIS, "#7dff8a", "Thuis"], [Spel.WINKEL, "#ffd23f", "Winkelcentrum"], [Spel.ZIEKENHUIS, "#ff4d5e", "Ziekenhuis"],
 		[Spel.GARAGE, "#5df2ff", "Garage"], [Spel.DEPOT, "#ff8a1f", "Depot"], [Spel.VILLA, "#c77dff", "Villa"],
 		[Spel.BANK, "#7dff8a", "Bank"], [Spel.GYM, "#ff9f1c", "Gym"], [Spel.RACE_START, "#ff8a1f", "Circuit"],
-		[Spel.HANGAR, "#ffffff", "Vliegveld"], [Spel.GEVANGENIS_DEUR, "#9ca3af", "Gevangenis"]]
+		[Spel.TERMINAL, "#ffffff", "Luchthaven"], [Spel.GEVANGENIS_DEUR, "#9ca3af", "Gevangenis"]]
+	if not Spel.thuisland():
+		plekken = [[Spel.TERMINAL, "#ffffff", "Luchthaven"]]
 	var font := ThemeDB.fallback_font
 	for st in spel.stations:
 		c.draw_circle(naar.call(st.pos), 4, Color("#ff5dd2"))

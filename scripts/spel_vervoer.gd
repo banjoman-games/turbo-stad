@@ -82,17 +82,20 @@ const BEWAKER_OUTFIT := {"shirt": "#4b5a2a", "pants": "#3a4a22", "hair": "#1d0f0
 
 func _init() -> void:
 	super()
-	_maak_spoor()
+	if thuisland():
+		_maak_spoor()
 	_maak_wegster()
 	# Helikopters en vliegtuigen op het vliegveld (die kun je stelen)
 	geparkeerd.append({"pos": HELIPLATFORMS[0], "hoek": -PI / 2, "type": "sedan", "kleur": Color("#e8412c"), "soort": "heli", "hp": 100, "steel": true})
 	geparkeerd.append({"pos": HELIPLATFORMS[1], "hoek": -PI / 2, "type": "sedan", "kleur": Color("#3070ff"), "soort": "heli", "hp": 100, "steel": true})
-	geparkeerd.append({"pos": Vector2(77 * T, 53 * T + 20), "hoek": 0.0, "type": "sedan", "kleur": Color("#ffd23f"), "soort": "vliegtuig", "hp": 100, "steel": true})
-	geparkeerd.append({"pos": Vector2(79 * T, 53 * T + 20), "hoek": PI, "type": "sedan", "kleur": Color("#27ae60"), "soort": "vliegtuig", "hp": 100, "steel": true})
-	# Grote luchthaven in Oost: vier vliegtuigen bij de terminal
+	# Grote luchthaven (in elk land): het passagiersvliegtuig bij de terminal en vier kleine vliegtuigen
+	geparkeerd.append({"pos": Stad.JUMBO_PLEK, "hoek": -PI / 2, "type": "sedan", "kleur": Stad.JUMBO_KLEUR, "soort": "vliegtuig", "hp": 100, "steel": true})
 	var kleuren := ["#f4f6fb", "#e8412c", "#2f80ed", "#ffd23f"]
 	for k in 4:
-		geparkeerd.append({"pos": Vector2(115.5 * T, (12.5 + k * 6) * T), "hoek": 0.0, "type": "sedan", "kleur": Color(kleuren[k]), "soort": "vliegtuig", "hp": 100, "steel": true})
+		geparkeerd.append({"pos": Vector2(115.5 * T, [11.0, 14.5, 28.0, 31.5][k] * T), "hoek": 0.0, "type": "sedan", "kleur": Color(kleuren[k]), "soort": "vliegtuig", "hp": 100, "steel": true})
+	if not thuisland():
+		return
+	_vul_parkeerplaats()
 	# Militair vliegveld: een straaljager voor elke hangar, met een bewaker erbij
 	for k in 4:
 		var y := (55.0 + k * 8) * T
@@ -104,10 +107,34 @@ func _init() -> void:
 		bewakers.append({"pos": thuis, "thuis": thuis, "hoek": PI, "t": 0, "loop": 0.0})
 
 
-## Laat een auto achter. Er blijven er hooguit 8 auto's staan (vliegtuigen tellen niet mee).
+## De plekken op de grote parkeerplaats: [positie, hoek]. Vier rijen, twee aan twee met de achterkant tegen elkaar.
+static func parkeervakken() -> Array:
+	var r := Stad.PARKEERPLAATS
+	var lijst := []
+	var x0 := r.position.x * T + 24.0
+	for rij: Array in [[30.0, -PI / 2], [76.0, PI / 2], [240.0, -PI / 2], [286.0, PI / 2]]:
+		var x := x0
+		while x < r.end.x * T - 24:
+			lijst.append([Vector2(x, r.position.y * T + rij[0]), rij[1]])
+			x += 36.0
+	return lijst
+
+
+## Zet een stel auto's op de parkeerplaats (altijd dezelfde, door een vaste seed). Die kun je stelen.
+func _vul_parkeerplaats() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 74
+	var types := ["sedan", "sedan", "sedan", "sport", "taxi", "van"]
+	for v in parkeervakken():
+		if rng.randf() < 0.3:
+			geparkeerd.append({"pos": v[0], "hoek": v[1], "type": types[rng.randi() % types.size()],
+				"kleur": Color(AUTO_KLEUREN[rng.randi() % AUTO_KLEUREN.size()]), "soort": "auto", "hp": 100, "steel": true})
+
+
+## Laat een auto achter. Er blijven er hooguit 8 auto's staan (vliegtuigen en de auto's op de parkeerplaats tellen niet mee).
 func _parkeer(auto: Dictionary) -> void:
 	geparkeerd.append(auto)
-	var autos_ := geparkeerd.filter(func(a): return not is_lucht(a.get("soort", "auto")))
+	var autos_ := geparkeerd.filter(func(a): return not is_lucht(a.get("soort", "auto")) and not a.get("steel", false))
 	if autos_.size() > 8:
 		geparkeerd.erase(autos_[0])
 
@@ -131,7 +158,7 @@ func spoor_punt(s: float) -> Dictionary:
 
 func _maak_spoor() -> void:
 	var lijst := [["Centraal", 37.5 * T - SPOOR_X0], ["Oost", SPOOR_B + 29.5 * T - SPOOR_Y0],
-		["Vliegveld", SPOOR_B + 53.5 * T - SPOOR_Y0], ["Zuid", SPOOR_B + SPOOR_H + SPOOR_X1 - 45.5 * T],
+		["Parkeerplaats", SPOOR_B + 53.5 * T - SPOOR_Y0], ["Zuid", SPOOR_B + SPOOR_H + SPOOR_X1 - 45.5 * T],
 		["West", 2 * SPOOR_B + SPOOR_H + SPOOR_Y1 - 37.5 * T]]
 	for st in lijst:
 		var sp := spoor_punt(st[1])
@@ -325,10 +352,11 @@ func _vliegtuig_tik() -> void:
 	var boosten := in_turbo and turbo > 0.02
 	boost_actief = boosten
 	var jet := auto_kleur == Stad.JET_KLEUR  # een straaljager is veel sneller
-	var top: float = ((10.5 if boosten else 7.0) + 0.5 * upgrades.motor) * (1.6 if jet else 1.0)
+	var jumbo := auto_kleur == Stad.JUMBO_KLEUR  # het passagiersvliegtuig is groot en log
+	var top: float = ((10.5 if boosten else 7.0) + 0.5 * upgrades.motor) * (1.6 if jet else (0.9 if jumbo else 1.0))
 	var sp := vlieg_snelheid
 	if in_gas:
-		sp += 0.17 if jet else 0.1
+		sp += 0.17 if jet else (0.06 if jumbo else 0.1)
 	elif in_rem:
 		sp -= 0.14
 	else:
@@ -337,7 +365,7 @@ func _vliegtuig_tik() -> void:
 	sp = maxf(2.6, sp) if hoogte > 0 else maxf(-1, sp)
 	sp = minf(top, sp)
 	vlieg_snelheid = sp
-	hoek += in_stuur * (0.045 if hoogte > 0.5 else 0.035 * minf(1, absf(sp) / 2))
+	hoek += in_stuur * (0.045 if hoogte > 0.5 else 0.035 * minf(1, absf(sp) / 2)) * (0.6 if jumbo else 1.0)
 	snelheid = Vector2(cos(hoek), sin(hoek)) * sp
 	var was := hoogte
 	if was == 0:
@@ -440,12 +468,12 @@ func koop_vliegtuig() -> void:
 		return
 	for p in geparkeerd:
 		if p.get("eigen", false) and p.soort == "vliegtuig":
-			melding.emit("Je hebt al een vliegtuig op het vliegveld!")
+			melding.emit("Je hebt al een vliegtuig op de luchthaven!")
 			return
 	geld -= 400
 	heb_vliegtuig = true
 	geparkeerd.append({"pos": VLIEGTUIG_PLEK + Vector2(0, 40), "hoek": 0.0, "type": "sedan", "kleur": auto_kleur, "soort": "vliegtuig", "hp": 100, "eigen": true})
-	melding.emit("Vliegtuig gekocht! Het staat op het vliegveld.")
+	melding.emit("Vliegtuig gekocht! Het staat bij de hangar op de luchthaven.")
 
 
 func koop_heli() -> void:
@@ -534,7 +562,7 @@ func _val_vliegtuig_tik() -> void:
 			melding.emit("Je helikopter is vervangen en staat weer op het heliplatform")
 		elif f.eigen:
 			geparkeerd.append({"pos": VLIEGTUIG_PLEK + Vector2(0, 40), "hoek": 0.0, "type": "sedan", "kleur": f.kleur, "soort": "vliegtuig", "hp": 100, "eigen": true})
-			melding.emit("Je vliegtuig is vervangen en staat weer op het vliegveld")
+			melding.emit("Je vliegtuig is vervangen en staat weer op de luchthaven")
 		val_vliegtuig = null
 
 

@@ -93,6 +93,9 @@ static func vliegtuig(ci: CanvasItem, p: Vector2, hoek: float, kleur: Color, hoo
 	if kleur == Stad.JET_KLEUR:
 		straaljager(ci, p, hoek, hoogte)
 		return
+	if kleur == Stad.JUMBO_KLEUR:
+		passagiersvliegtuig(ci, p, hoek, hoogte)
+		return
 	var k := (1 + 0.4 * hoogte) * schaal
 	var sh := hoogte * 45 * schaal
 	var schaduw := Color(0, 0, 0, 0.25)
@@ -115,6 +118,37 @@ static func vliegtuig(ci: CanvasItem, p: Vector2, hoek: float, kleur: Color, hoo
 		var fl := int(Time.get_ticks_msec() / 250.0) % 2 == 1
 		ci.draw_circle(Vector2(2, -27), 3, Color("#ff3030") if fl else Color("#3070ff"))
 		ci.draw_circle(Vector2(2, 27), 3, Color("#3070ff") if fl else Color("#ff3030"))
+	ci.draw_set_transform(Vector2.ZERO, 0)
+
+
+## Het grote passagiersvliegtuig van Turbo Air: lange romp, schuine vleugels met vier motoren, rode staart.
+static func passagiersvliegtuig(ci: CanvasItem, p: Vector2, hoek: float, hoogte: float) -> void:
+	hoogte = zicht(hoogte)
+	var k := (1 + 0.4 * hoogte) * 1.6
+	var sh := hoogte * 70
+	var romp := ellips(Vector2(0, 0), Vector2(60, 7.5), 24)
+	var vleugels := PackedVector2Array([Vector2(12, -6), Vector2(-14, -54), Vector2(-24, -54), Vector2(-10, -6),
+		Vector2(-10, 6), Vector2(-24, 54), Vector2(-14, 54), Vector2(12, 6)])
+	var staart := PackedVector2Array([Vector2(-44, -4), Vector2(-58, -20), Vector2(-64, -20), Vector2(-56, 0), Vector2(-64, 20), Vector2(-58, 20), Vector2(-44, 4)])
+	ci.draw_set_transform(p + Vector2(sh, sh * 0.8), hoek, Vector2(k, k))
+	ci.draw_colored_polygon(vleugels, Color(0, 0, 0, 0.25))
+	ci.draw_colored_polygon(romp, Color(0, 0, 0, 0.25))
+	ci.draw_set_transform(p, hoek, Vector2(k, k))
+	if hoogte < 0.05:
+		for w in [Rect2(40, -2, 5, 4), Rect2(-8, -12, 8, 4), Rect2(-8, 8, 8, 4)]:
+			ci.draw_rect(w, Color("#1d1d26"))
+	var wit := Stad.JUMBO_KLEUR
+	vorm(ci, vleugels, Color("#c9d2dc"), RAND)
+	for z in [-22.0, -38.0, 22.0, 38.0]:  # motoren onder de vleugels
+		var x := 4.0 - absf(z) * 0.45
+		vorm(ci, ellips(Vector2(x, z), Vector2(8, 3.5), 12), Color("#9aa3ad"), RAND)
+	vorm(ci, staart, Color("#c9d2dc"), RAND)
+	vorm(ci, romp, wit, RAND)
+	ci.draw_rect(Rect2(-50, -1.5, 96, 3), Color("#2f80ed"))   # blauwe streep over de romp
+	vorm(ci, PackedVector2Array([Vector2(-46, -1.5), Vector2(-62, -2.5), Vector2(-62, 2.5), Vector2(-46, 1.5)]), Color("#e8412c"), RAND)  # rode staartvin
+	ci.draw_colored_polygon(ellips(Vector2(52, 0), Vector2(5, 4), 12), Color("#1b2a3a"))  # cockpit
+	ci.draw_circle(Vector2(-19, -54), 2, Color("#e8412c"))
+	ci.draw_circle(Vector2(-19, 54), 2, Color("#27ae60"))
 	ci.draw_set_transform(Vector2.ZERO, 0)
 
 

@@ -149,9 +149,13 @@ func _teken_lichten() -> void:
 			_gloed(p, 60, 0.7)
 	if spel.heeft_doel:
 		_gloed(spel.doel, 70, 0.9)
-	for p in [Spel.WINKEL, Spel.ZIEKENHUIS, Spel.GARAGE, Spel.THUIS]:
+	for p in ([Spel.WINKEL, Spel.ZIEKENHUIS, Spel.GARAGE, Spel.THUIS] if Spel.thuisland() else []):
 		_gloed(p, 65, 0.8)
-	_gloed(Spel.GEVANGENIS_DEUR, 90, 0.8)
+	for d in spel.deuren():  # lampjes naast de deuren
+		if z.has_point(d.pos):
+			_gloed(d.pos + d.uit * 14, 34, 0.6)
+	if Spel.thuisland():
+		_gloed(Spel.GEVANGENIS_DEUR, 90, 0.8)
 	for st in spel.stations:
 		_gloed(st.pos, 70, 0.8)
 	if spel.politie_vliegtuig != null:

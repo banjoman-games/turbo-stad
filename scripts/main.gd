@@ -65,6 +65,7 @@ func _ready() -> void:
 		else:
 			geluiden.speel(naam))
 	paneel.gesloten.connect(func(): get_tree().paused = false)
+	spel.reizen.connect(func(): _herlaad_voor_land(in_3d, spel.verkenmodus, spel.opslag))
 	muziek.dj.connect(hud.toon_dj)
 	menu.spelen.connect(_start)
 	hud.menu_knop.connect(_naar_menu)
@@ -80,6 +81,13 @@ func _ready() -> void:
 	hud.hide()
 	get_tree().paused = true
 
+	# Na een vliegreis (of een opgeslagen spel in een ander land) meteen verder spelen
+	if not _direct.is_empty():
+		var d := _direct
+		_direct = {}
+		_start.call_deferred(d.d3, d.verk, d.vak)
+		return
+
 	# Handig om te testen: godot --path . -- --start3d (of --start2d)
 	var args := OS.get_cmdline_user_args()
 	if "--start3d" in args or "--start2d" in args:
@@ -91,7 +99,24 @@ func _exit_tree() -> void:
 		wereld_3d.free()
 
 
+## Blijft bewaard als de scene opnieuw geladen wordt (bij het wisselen van land): zo starten we meteen.
+static var _direct := {}
+
+
+## Een ander land heeft een andere kaart: dan laden we de hele scene opnieuw, met de kaart van dat land.
+func _herlaad_voor_land(met_3d: bool, verkennen: bool, vak: int) -> void:
+	_direct = {"d3": met_3d, "verk": verkennen, "vak": vak}
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
 func _start(met_3d: bool, verkennen: bool, vak: int) -> void:
+	var info = Spel.opslag_info(vak)
+	var land := int(info.get("land", 0)) if info != null else 0
+	if land != Stad.land:
+		Stad.land = land
+		_herlaad_voor_land(met_3d, verkennen, vak)
+		return
 	var geladen := spel.laad(vak)
 	spel.verkenmodus = verkennen
 	gestart = true
@@ -101,7 +126,9 @@ func _start(met_3d: bool, verkennen: bool, vak: int) -> void:
 	get_tree().paused = false
 	muziek.actief = true
 	geluiden.actief = true
-	if geladen:
+	if not Spel.thuisland():
+		spel.melding.emit("Welkom in %s!" % Stad.LANDEN[Stad.land].naam)
+	elif geladen:
 		spel.melding.emit("Welkom terug!")
 	await get_tree().create_timer(0.3).timeout
 	spel.begin_modus()

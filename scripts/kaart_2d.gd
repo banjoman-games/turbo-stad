@@ -23,6 +23,7 @@ const KLEUR_STOEP_LIJN := Color("#a39e92")
 const KLEUR_PARK := Color("#5fb35a")
 const KLEUR_VLIEGVELD := Color("#4a4f57")
 const KLEUR_CIRCUIT := Color("#4f9a4a")
+const KLEUR_ZAND := Color("#f0d9a0")
 const KLEUR_STREEP := Color("#e8e4d0")
 const KLEUR_ZEBRA := Color(1, 1, 1, 0.67)
 const BOOM_GROEN := [Color("#3f9b4f"), Color("#4fae55"), Color("#358a46"), Color("#5bb35e")]
@@ -134,6 +135,8 @@ func _ready() -> void:
 	extra.name = "VliegveldEnCircuit"
 	add_child(extra)
 	extra.draw.connect(_teken_extra.bind(extra))
+	if not Spel.thuisland():
+		return  # circuit en spoor zijn er alleen in Turbo Stad
 	# Circuit en dwarsliggers apart, zodat Godot ze overslaat als ze buiten beeld zijn
 	var circuit := Node2D.new()
 	circuit.name = "Circuit"
@@ -179,6 +182,8 @@ func _teken_eiland(ci: CanvasItem) -> void:
 	ci.draw_rect(Rect2(-14, -14, m.x + 28, m.y + 28), Color("#f0d9a0"))
 	# Boeienlijn: de grens van de wereld
 	ci.draw_rect(Rect2(-wm, -wm, m.x + 2 * wm, m.y + 2 * wm), Color(1, 1, 1, 0.5), false, 2)
+	if not Spel.thuisland():
+		return
 	# Gevangeniseiland
 	var ix := Stad.ISL_X0 * T
 	var iy := Stad.ISL_Y0 * T
@@ -212,6 +217,11 @@ func _teken_grond(ci: CanvasItem, sx: int, sy: int) -> void:
 					_teken_asfalt(ci, x, y)
 				Stad.CIRCUIT:
 					ci.draw_rect(r, KLEUR_CIRCUIT)
+				Stad.ZAND:
+					ci.draw_rect(r, KLEUR_ZAND)
+					for k in 6:  # schelpjes en kuiltjes
+						var q := r.position + Vector2(_toeval(x, y, k) * T, _toeval(x, y, k + 9) * T)
+						ci.draw_circle(q, 1.6 + _toeval(x, y, k + 20) * 1.5, KLEUR_ZAND.darkened(0.12) if k % 2 else Color("#fff7e6"))
 				Stad.HEK:
 					ci.draw_rect(r, KLEUR_PARK.darkened(0.1))
 					_teken_hek(ci, x, y)
@@ -302,7 +312,7 @@ func _teken_schaduwen(ci: CanvasItem, sx: int, sy: int) -> void:
 	var kleur := Color(0.05, 0.08, 0.15, 0.32)
 	var s := 4 * T
 	for b in spel.stad.blokken:
-		if int(b.x0) / STUK != sx or int(b.y0) / STUK != sy or b.circuit or b.soort == "vliegveld2":
+		if int(b.x0) / STUK != sx or int(b.y0) / STUK != sy or b.circuit or b.soort == "parkeer2":
 			continue
 		var px: float = b.x0 * T
 		var py: float = b.y0 * T
@@ -311,7 +321,7 @@ func _teken_schaduwen(ci: CanvasItem, sx: int, sy: int) -> void:
 				var p := Vector2(px + 20 + boom[0] * (s - 40), py + 20 + boom[1] * (s - 40))
 				_schaduw_rond(ci, p, 16 * boom[2] + 6, richting * (46 * boom[2] + 28), kleur)
 			continue
-		if b.soort == "vliegveld":
+		if b.soort == "parkeer":
 			continue
 		var info: Array = Stad.GEBOUW_INFO.get(b.soort, [])
 		var willekeurig := fmod(b.ac[0][0] * 97 + b.ac[1][1] * 31, 1.0)
@@ -372,6 +382,14 @@ func _teken_gebouwen(ci: CanvasItem, sx: int, sy: int) -> void:
 	for b in spel.stad.blokken:
 		if int(b.x0) / STUK == sx and int(b.y0) / STUK == sy:
 			_teken_blok(ci, b)
+	for park in spel.stad.parken:
+		for boom in park.bomen:
+			var p := Vector2(boom[0], boom[1])
+			if _in_stuk(p, sx, sy):
+				if Stad.land == 2:
+					_teken_palm(ci, p, 22.0 * boom[2] + 8)
+				else:
+					_teken_boom(ci, p, 16.0 * boom[2] + 8, BOOM_GROEN[int(boom[2] * 7) % 4])
 	for e in spel.stad.extra:
 		if _in_stuk(e.rect.get_center(), sx, sy):
 			_teken_oost_gebouw(ci, e)
@@ -406,8 +424,10 @@ func _teken_oost_grond(ci: CanvasItem) -> void:
 			for j in 3:  # bloemen langs het pad
 				var bp := Vector2(lx + 12, t.position.y + 30 + j * 12 + (k / 2) * s / 2)
 				ci.draw_circle(bp, 3, [Color("#ff7ab0"), Color("#ffd23f"), Color("#ffffff")][(k + j) % 3])
-	for info in [[Stad.LH_BAAN, Stad.LUCHTHAVEN, "LUCHTHAVEN TURBO OOST", Color("#ffd23f")],
-			[Stad.BASIS_BAAN, Stad.BASIS, "LUCHTMACHTBASIS", Color("#7dff8a")]]:
+	var velden := [[Stad.LH_BAAN, Stad.LUCHTHAVEN, "LUCHTHAVEN TURBO OOST" if Spel.thuisland() else "LUCHTHAVEN " + Stad.LANDEN[Stad.land].naam.to_upper(), Color("#ffd23f")]]
+	if Spel.thuisland():
+		velden.append([Stad.BASIS_BAAN, Stad.BASIS, "LUCHTMACHTBASIS", Color("#7dff8a")])
+	for info in velden:
 		var baan := Rect2(info[0].position * T, info[0].size * T)
 		ci.draw_rect(baan, Color("#2b2f36"))
 		ci.draw_rect(baan, Color(1, 1, 1, 0.8), false, 4)
@@ -490,6 +510,17 @@ func _teken_oost_gebouw(ci: CanvasItem, e: Dictionary) -> void:
 			_tekst(ci, Vector2(r.position.x, r.get_center().y + 10), r.size.x, "HANGAR", 20)
 
 
+## Een palmboom van bovenaf: een stervorm van lange bladeren met een bruin hartje.
+func _teken_palm(ci: CanvasItem, p: Vector2, r: float) -> void:
+	ci.draw_circle(p + Vector2(r * 0.5, r * 0.4), r * 0.7, Color(0, 0, 0, 0.18))
+	for k in 7:
+		var a := TAU * k / 7.0 + p.x * 0.01
+		var punt := p + Vector2.from_angle(a) * r
+		var zij := Vector2.from_angle(a + PI / 2) * r * 0.22
+		ci.draw_colored_polygon(PackedVector2Array([p + zij, punt, p - zij]), Color("#2f9a4a") if k % 2 else Color("#3fb35a"))
+	ci.draw_circle(p, r * 0.18, Color("#8a5a3a"))
+
+
 ## Een boom van bovenaf: donkere rand, de kruin, en licht aan de kant van de zon (linksboven).
 func _teken_boom(ci: CanvasItem, p: Vector2, r: float, kleur: Color) -> void:
 	ci.draw_circle(p, r, kleur.darkened(0.25))
@@ -499,17 +530,25 @@ func _teken_boom(ci: CanvasItem, p: Vector2, r: float, kleur: Color) -> void:
 
 
 func _teken_extra(ci: CanvasItem) -> void:
-	# Landingsbaan met witte strepen
-	var baan := Rect2(74 * T + 20, 52 * T + 10, 14 * T - 40, 2 * T - 20)
-	ci.draw_rect(baan, Color("#2b2f36"))
-	for k in range(int(baan.position.x) + 30, int(baan.end.x) - 40, 70):
-		ci.draw_rect(Rect2(k, baan.get_center().y - 3, 40, 6), Color.WHITE)
-	_tekst(ci, Vector2(74 * T, 50 * T + 40), 14 * T, "VLIEGVELD TURBO STAD", 26)
-	# Hangar en heliplatforms
-	var h := Spel.HANGAR + Vector2(-70, -60)
-	ci.draw_rect(Rect2(h, Vector2(140, 60)), Color("#8a5a3a"))
-	ci.draw_rect(Rect2(h, Vector2(140, 60)), Color("#1d0f05"), false, 4)
-	_tekst(ci, h + Vector2(0, 38), 140, "HANGAR", 18)
+	if Spel.thuisland():
+		_teken_parkeerplaats(ci)
+	# Loopbrug (slurf) van de terminal naar het passagiersvliegtuig
+	var sl := Stad.SLURF
+	ci.draw_rect(Rect2(sl.position + Vector2(6, 8), sl.size), Color(0, 0, 0, 0.25))
+	ci.draw_rect(sl, Color("#c9d2dc"))
+	ci.draw_rect(sl, Color("#6b7280"), false, 2)
+	for x in range(int(sl.position.x) + 12, int(sl.end.x) - 6, 16):
+		ci.draw_line(Vector2(x, sl.position.y + 2), Vector2(x, sl.end.y - 2), Color("#9aa3ad"), 1)
+	for d in spel.deuren():
+		_teken_deur(ci, d)
+	# Inrit van de luchthaven: twee paaltjes en een gele streep
+	var poort := Rect2(Vector2(Stad.LH_POORT.position) * T, Vector2(Stad.LH_POORT.size) * T)
+	for x in [poort.position.x, poort.end.x]:
+		ci.draw_rect(Rect2(x - 6, poort.position.y + 16, 12, 24), Color("#e8412c"))
+		ci.draw_rect(Rect2(x - 6, poort.position.y + 16, 12, 24), Teken.RAND, false, 2)
+	for x in range(int(poort.position.x) + 8, int(poort.end.x) - 8, 24):
+		ci.draw_rect(Rect2(x, poort.position.y + 26, 12, 4), Color("#ffd23f"))
+	# Heliplatforms
 	for hp in Spel.HELIPLATFORMS:
 		ci.draw_circle(hp + Vector2(4, 4), 46, Color(0, 0, 0, 0.25))
 		ci.draw_circle(hp, 46, Color("#3a3f47"))
@@ -525,11 +564,64 @@ func _teken_extra(ci: CanvasItem) -> void:
 	ci.draw_rect(Rect2(toren, Vector2(44, 44)), Color("#d1d5db"))
 	ci.draw_rect(Rect2(toren + Vector2(7, 7), Vector2(30, 30)), Color("#5df2ff"))
 	ci.draw_rect(Rect2(toren, Vector2(44, 44)), Color("#1d0f05"), false, 3)
+	if not Spel.thuisland():
+		return
 	# Steigers naar het eiland
 	ci.draw_rect(Rect2(Spel.STEIGER.x - T * 1.4, Spel.STEIGER.y - 12, T * 1.2, 24), Color("#8a5a3a"))
 	ci.draw_rect(Rect2(-T * 1.6, 44 * T + 10, T * 1.6, 24), Color("#8a5a3a"))
 	ci.draw_rect(Rect2((Stad.ISL_X1 + 1) * T, (Stad.ISL_Y0 + 3) * T + 10, T * 0.9, 24), Color("#8a5a3a"))
 	_teken_spoor(ci)
+
+
+## Een deur van bovenaf, tegen de muur: een deurmat op de stoep, de deur zelf en een lampje erboven.
+func _teken_deur(ci: CanvasItem, d: Dictionary) -> void:
+	var p: Vector2 = d.pos
+	var uit: Vector2 = d.uit
+	var langs := Vector2(-uit.y, uit.x)
+	var b: float = d.breed / 2.0
+	var kleur: Color = d.kleur
+	# Rechthoek langs de muur: van a tot b langs de muur, van v0 tot v1 naar buiten
+	var vlak := func(a: float, b2: float, v0: float, v1: float) -> PackedVector2Array:
+		return PackedVector2Array([p + langs * a + uit * v0, p + langs * b2 + uit * v0, p + langs * b2 + uit * v1, p + langs * a + uit * v1])
+	match d.soort:
+		"garage", "hangar":
+			ci.draw_colored_polygon(vlak.call(-b - 4, b + 4, -2, 26), Color(0.2, 0.22, 0.25, 0.35))  # oprit
+			ci.draw_colored_polygon(vlak.call(-b, b, -3, 5), Color("#9aa1ab"))
+			var x := -b + 6
+			while x < b - 2:
+				ci.draw_colored_polygon(vlak.call(x, x + 2, -3, 5), Color("#6b7280"))
+				x += 7
+		_:
+			ci.draw_colored_polygon(vlak.call(-b + 2, b - 2, 6, 18), Color("#7a5a3a"))  # deurmat
+			ci.draw_colored_polygon(vlak.call(-b, b, -4, 5), Color("#1d0f05"))         # kozijn
+			ci.draw_colored_polygon(vlak.call(-b + 3, b - 3, -3, 4), kleur)
+			if d.soort == "dubbel":
+				ci.draw_colored_polygon(vlak.call(-1, 1, -3, 4), Color("#1d0f05"))
+				ci.draw_colored_polygon(vlak.call(-b + 6, -4, -2, 3), Color(0.62, 0.85, 1, 0.8))  # glas
+				ci.draw_colored_polygon(vlak.call(4, b - 6, -2, 3), Color(0.62, 0.85, 1, 0.8))
+			else:
+				ci.draw_circle(p + langs * (b - 7) + uit * 2, 1.8, Color("#ffd23f"))  # deurknop
+	ci.draw_circle(p + langs * (b + 6) + uit * 3, 3, Color("#fff3b0"))  # lampje naast de deur
+
+
+## De grote parkeerplaats: witte vakken, een P-bord en pijlen in het middenpad.
+func _teken_parkeerplaats(ci: CanvasItem) -> void:
+	var r := Rect2(Vector2(Stad.PARKEERPLAATS.position) * T, Vector2(Stad.PARKEERPLAATS.size) * T)
+	var wit := Color(1, 1, 1, 0.85)
+	for v in Spel.parkeervakken():
+		var p: Vector2 = v[0]
+		ci.draw_rect(Rect2(p.x - 18, p.y - 23, 2, 46), wit)
+		ci.draw_rect(Rect2(p.x + 16, p.y - 23, 2, 46), wit)
+	for y in [r.position.y + 53, r.position.y + 263]:  # lijn tussen twee rijen
+		ci.draw_rect(Rect2(r.position.x + 6, y - 1, r.size.x - 12, 2), wit)
+	var midden := r.position.y + 158
+	for x in range(int(r.position.x) + 60, int(r.end.x) - 60, 140):
+		ci.draw_rect(Rect2(x, midden - 2, 40, 4), wit)
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(x + 40, midden - 9), Vector2(x + 54, midden), Vector2(x + 40, midden + 9)]), wit)
+	var bord := Vector2(r.position.x + 24, midden)
+	ci.draw_rect(Rect2(bord + Vector2(-16, -16), Vector2(32, 32)), Color("#2f80ed"))
+	ci.draw_rect(Rect2(bord + Vector2(-16, -16), Vector2(32, 32)), Color.WHITE, false, 3)
+	_tekst(ci, bord + Vector2(-16, 11), 32, "P", 26)
 
 
 ## Het Turbo Circuit: een gesloten bocht-lijn (spline) uit Spel.baan.
@@ -638,7 +730,7 @@ func _teken_blok(ci: CanvasItem, b: Dictionary) -> void:
 	var s := 4 * T
 	var px: float = b.x0 * T
 	var py: float = b.y0 * T
-	if b.circuit or b.soort == "vliegveld" or b.soort == "vliegveld2":
+	if b.circuit or b.soort == "parkeer" or b.soort == "parkeer2":
 		return
 	if b.park:
 		# Bomen (de vijver tekent de laag Vijvers, met de water-shader)

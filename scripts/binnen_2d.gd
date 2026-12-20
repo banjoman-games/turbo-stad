@@ -718,3 +718,88 @@ func _vloer_bank_1() -> void:
 	for k in 3:
 		if m == null or not m.bags[k]:
 			E(200 + k * 120, RH / 2 - 30, 22, 26, "#d6d3d1"); label("€", 200 + k * 120, RH / 2 - 26, "#14532d", 20)
+
+
+# ------------------------------------------------------------------ luchthaven en vliegtuig
+
+## De terminal: onderin (landzijde) de ticketbalie en het vertrekbord, in het midden de beveiliging
+## met de bagageband en het poortje, bovenin (luchtzijde) de paspoortcontrole, taxfree en gate 1.
+func _vloer_terminal_0() -> void:
+	var RW := Spel.RW
+	var t := Time.get_ticks_msec() / 1000.0
+	# Grote ramen bovenin met het vliegtuig erachter
+	R(26, 0, RW - 52, 22, "#9fd8ff")
+	for x in range(60, int(RW) - 40, 80):
+		R(x, 0, 4, 22, "#6b7280")
+	E(RW / 2 + 40, 10, 120, 8, "#eef2f7"); R(RW / 2 - 10, 4, 12, 12, "#e8412c")
+	# Luchtzijde: lichtere vloer
+	R(26, 22, RW - 52, 148, "#dbe7f0")
+	# Ticketbalie
+	box(30, 260, 170, 40, "#2f80ed")
+	R(40, 266, 150, 8, "#ffffff"); label("TICKETS", 115, 288, "#ffffff", 14)
+	# Vertrekbord
+	box(470, 270, 140, 26, "#111827")
+	var regel := 0
+	for i in Stad.LANDEN.size():
+		if i != Stad.land:
+			label("TA%d  %s" % [100 + i * 7, Stad.LANDEN[i].naam.to_upper()], 540, 280 + regel * 11, "#ffd23f", 9)
+			regel += 1
+	# Muur met beveiliging en poortje
+	R(26, 170, 330, 16, "#4b5563"); R(440, 170, 174, 16, "#4b5563")
+	box(256, 196, 94, 26, "#374151")
+	for k in 6:  # bagageband
+		R(262 + fmod(t * 30 + k * 16, 88), 202, 8, 14, "#6b7280")
+	box(286, 188, 34, 18, "#9ca3af")   # scanner
+	R(350, 150, 6, 50, "#9ca3af"); R(440, 150, 6, 50, "#9ca3af"); R(350, 146, 96, 6, "#9ca3af")
+	if spel.controle < 1:
+		R(358, 172, 80, 12, "#e8412c")
+		for x in range(362, 436, 16):
+			R(x, 172, 8, 12, "#ffffff")
+	else:
+		C(398, 160, 5, "#7dff8a")
+	label("BEVEILIGING", 398, 222, "#1d0f05", 12)
+	# Paspoortcontrole
+	box(470, 100, 70, 34, "#1f3f8f"); label("PASPOORT", 505, 121, "#ffffff", 11)
+	# Taxfree en bankjes
+	box(40, 40, 150, 40, "#c026d3"); label("TAXFREE", 115, 64, "#ffffff", 14)
+	box(220, 60, 110, 20, "#8a5a3a")
+	for k in 4:
+		R(224 + k * 27, 62, 22, 16, "#a0703f")
+	# Gate 1
+	box(560, 30, 54, 30, "#2f80ed"); label("GATE 1", 587, 49, "#ffffff", 11)
+	R(614 - 40, 60, 40, 6, "#9ca3af")
+
+
+## De cabine van het vliegtuig: rijen stoelen, ramen langs de zijkant en wolken die voorbij schuiven.
+func _vloer_cabine_0() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	var t := Time.get_ticks_msec() / 1000.0
+	var vliegen: bool = spel.vlucht_t >= 0
+	R(0, 0, RW, RH, "#e5e7eb")
+	R(250, 0, 140, RH, "#2f80ed")   # blauwe loper in het gangpad
+	R(256, 0, 128, RH, "#3b82f6")
+	# Ramen langs beide kanten, met wolken (die bewegen als we vliegen)
+	for kant in [0.0, RW - 26]:
+		for y in range(40, int(RH) - 40, 80):
+			R(kant + 4, y, 18, 40, "#9fd8ff" if vliegen else "#cbd5e1")
+			if vliegen:
+				var wy := fmod(y + t * 120.0, 40.0)
+				E(kant + 13, y + wy, 7, 4, "#ffffff")
+	# Stoelen: drie rijen links, drie rechts
+	var stoel := func(x: float, y: float, w: float) -> void:
+		var n := int(w / 60)
+		for k in n:
+			box(x + k * 60, y, 56, 40, "#1f3f8f")
+			R(x + k * 60 + 4, y + 2, 48, 8, "#2f80ed")
+	for y in [40.0, 120.0, 200.0]:
+		stoel.call(60, y, 180)
+		stoel.call(400 if y < 200 else 440, y, 180 if y < 200 else 140)
+	# Jouw stoel (12A) is nog vrij
+	box(400, 200, 36, 40, "#ffd23f")
+	label("12A", 418, 250, "#1d0f05", 12)
+	if vliegen:
+		var deel := float(spel.vlucht_t) / Spel.VLUCHT_DUUR
+		R(RW / 2 - 150, RH - 46, 300, 16, "#000c")
+		R(RW / 2 - 148, RH - 44, 296 * deel, 12, "#7dff8a")
+		label("✈ " + Stad.LANDEN[maxi(spel.ticket, 0)].naam, RW / 2, RH - 52, "#1d0f05", 13)

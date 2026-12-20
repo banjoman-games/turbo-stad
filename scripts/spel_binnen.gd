@@ -26,6 +26,13 @@ var vd := 0                  ## verdieping
 var kpos := Vector2.ZERO     ## jouw plek in de kamer
 var khoek := 0.0
 var in_centrum := false   ## ben je via de hal van het winkelcentrum een winkel in gegaan?
+## Reizen: ticket = naar welk land (-1 = geen), controle: 0 = nog niet gecontroleerd, 1 = beveiliging klaar, 2 = paspoort klaar.
+var ticket := -1
+var controle := 0
+var vlucht_t := -1           ## tikken sinds je in het vliegtuig op je stoel zit (-1 = je zit nog niet)
+const VLUCHT_DUUR := 9 * 60
+const TERMINAL_POORTJE := Rect2(356, 170, 84, 16)   ## dicht tot je door de beveiliging bent
+const STOEL := Vector2(420, 220)                    ## jouw stoel in de cabine
 const CENTRUM_DEUREN := {"shop": 120.0, "rcshop": 320.0, "fastfood": 520.0}   ## x van elke winkeldeur in de hal
 var kloop := 0.0
 var toast := ""              ## tekstje onder de kamer
@@ -96,6 +103,13 @@ func ga_naar_buiten() -> void:
 		kpos = Vector2(CENTRUM_DEUREN[k], 100)
 		khoek = PI / 2
 		return
+	if k == "cabine":
+		# Uit het vliegtuig (voor het vertrek): terug naar de gate
+		ga_binnen("terminal")
+		kpos = Vector2(560, 110)
+		return
+	if k == "terminal":
+		controle = 0  # wie de terminal uitloopt, moet straks opnieuw door de controle
 	in_centrum = false
 	kamer = ""
 	snelheid = Vector2.ZERO
@@ -190,6 +204,8 @@ func kamer_vrij(x: float, y: float) -> bool:
 	if y > RH - 26 and (vd > 0 or absf(x - RW / 2) > 40):
 		return false
 	var blokken: Array = verdieping().vast.duplicate()
+	if kamer == "terminal" and controle < 1:
+		blokken.append(TERMINAL_POORTJE)
 	if not slot and not r.get("geen_trap", false):
 		blokken.append(TRAP)
 	for b: Rect2 in blokken:
@@ -199,6 +215,9 @@ func kamer_vrij(x: float, y: float) -> bool:
 
 
 func _kamer_tik() -> void:
+	if kamer == "cabine" and vlucht_t >= 0:
+		_vlucht_tik()
+		return
 	var beweegt := in_gas or in_rem or in_stuur != 0
 	if kamer == "burgle":
 		lawaai = maxf(0, lawaai + ((0.9 if in_turbo else 0.08) if beweegt else -0.05) * (1.0 if donker() > 0.5 else 2.0))
@@ -741,6 +760,94 @@ func _maak_kamers() -> void:
 					kpos = Vector2(RW - 170, RH / 2)},
 				_geldzak(0), _geldzak(1), _geldzak(2)]},
 	]}
+
+
+	kamers.terminal = {"stijl": "tile", "muur": "#2f4f6f", "geen_trap": true, "floors": [
+		{"naam": func(): return "Luchthaven " + Stad.LANDEN[Stad.land].naam,
+			"vast": [_r(30, 260, 170, 40), _r(26, 170, 330, 16), _r(440, 170, 174, 16), _r(256, 196, 94, 26),
+				_r(350, 150, 6, 50), _r(440, 150, 6, 50), _r(470, 100, 70, 34), _r(40, 40, 150, 40), _r(220, 60, 110, 20),
+				_r(470, 270, 140, 26), _r(560, 30, 70, 30)],
+			"plekken": [
+				{"p": Vector2(115, 330), "t": "Ticketbalie: vlucht boeken", "f": func(): paneel.emit("tickets")},
+				{"p": Vector2(540, 326), "t": "Vertrekbord bekijken", "f": func():
+					var regels := []
+					for i in Stad.LANDEN.size():
+						if i != Stad.land:
+							regels.append("TA%d naar %s: op tijd" % [100 + i * 7, Stad.LANDEN[i].naam])
+					zeg("Vertrek: " + " · ".join(regels))},
+				{"p": Vector2(398, 236), "t": func(): return "Beveiliging" if controle < 1 else "Beveiliging (klaar)", "f": func():
+					if ticket < 0:
+						zeg("Je hebt nog geen ticket! Koop er eerst een bij de ticketbalie.")
+					elif controle >= 1:
+						zeg("Je bent al door de beveiliging. Loop door het poortje.")
+					elif gezocht > 0:
+						zeg("BIEP BIEP! De beveiliging herkent je: je wordt gezocht door de politie! Je mag niet vliegen.")
+					else:
+						controle = 1
+						zeg("Tas op de band, jas uit, door het poortje... Geen piep! Alles in orde.")},
+				{"p": Vector2(440, 117), "t": "Paspoortcontrole", "f": func():
+					if controle < 1:
+						zeg("Eerst door de beveiliging!")
+					elif controle >= 2:
+						zeg("Je paspoort heeft al een stempel. Ga naar de gate.")
+					else:
+						controle = 2
+						zeg("*STEMPEL* Goede reis naar %s! Ga naar gate 1." % Stad.LANDEN[ticket].naam)},
+				{"p": Vector2(595, 96), "t": "Gate 1: instappen", "f": func():
+					if controle < 2:
+						zeg("Laat eerst je paspoort zien bij de paspoortcontrole.")
+					else:
+						ga_binnen("cabine")
+						zeg("Welkom aan boord van Turbo Air! Zoek stoel 12A (bij het raam) en ga zitten.")},
+				{"p": Vector2(115, 110), "t": "Taxfree: snoep kopen (€5)", "f": func():
+					if geld < 5:
+						zeg("Je hebt niet genoeg geld.")
+					else:
+						geld -= 5
+						eten = minf(100, eten + 15)
+						zeg("Mmm, een zak drop! (-€5)")}]},
+	]}
+
+	kamers.cabine = {"stijl": "tile", "muur": "#cbd5e1", "geen_trap": true, "floors": [
+		{"naam": func(): return "Turbo Air · vlucht naar " + Stad.LANDEN[maxi(ticket, 0)].naam,
+			"vast": [_r(60, 40, 180, 40), _r(60, 120, 180, 40), _r(60, 200, 180, 40), _r(400, 40, 180, 40),
+				_r(400, 120, 180, 40), _r(440, 200, 140, 40)],
+			"plekken": [{"p": STOEL, "t": "Stoel 12A: gaan zitten", "f": func():
+				if vlucht_t < 0:
+					vlucht_t = 0}]},
+	]}
+
+## Op je stoel in het vliegtuig: opstijgen, vliegen en landen. Daarna ben je in het andere land.
+func _vlucht_tik() -> void:
+	vlucht_t += 1
+	kpos = STOEL
+	khoek = -PI / 2
+	spel_min += 0.5  # tijdens de vlucht gaat de tijd sneller
+	if toast_t > 0:
+		toast_t -= 1
+	var naam: String = Stad.LANDEN[ticket].naam
+	match vlucht_t:
+		1: zeg("Riemen vast! We gaan opstijgen...")
+		150: zeg("We vliegen boven de wolken. Volgende halte: %s!" % naam)
+		330: zeg("Er komt een stewardess langs met drinken en een koekje.")
+		450: zeg("We gaan landen in %s. Riemen vast!" % naam)
+	if vlucht_t >= VLUCHT_DUUR:
+		var naar := ticket
+		vlucht_t = -1
+		call("reis_naar", naar)
+
+
+func koop_ticket(n: int) -> void:
+	var prijs: int = Stad.LANDEN[n].prijs
+	if n == Stad.land:
+		zeg("Daar ben je al!")
+	elif geld < prijs:
+		zeg("Een ticket kost €%d. Je hebt €%d." % [prijs, geld])
+	else:
+		geld -= prijs
+		ticket = n
+		controle = 0
+		zeg("Ticket naar %s gekocht (-€%d)! Ga nu door de beveiliging." % [Stad.LANDEN[n].naam, prijs])
 
 
 func bank_missie():

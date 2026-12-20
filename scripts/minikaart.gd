@@ -67,13 +67,14 @@ func _draw() -> void:
 	# Missiedoel, missiebord, taxiklanten en het taxidoel
 	if spel.m_doel != null:
 		draw_circle(_op_kaart(spel.m_doel), 5, Color("#c77dff"))
-	_blokje(Spel.MISSIEBORD, Color("#c77dff"))
+	if Spel.thuisland():
+		_blokje(Spel.MISSIEBORD, Color("#c77dff"))
+		_blokje(Spel.RACE_START, Color("#ff8a1f"))
 	for p in spel.voetgangers:
 		if p.taxi:
 			_blokje(Vector2(p.x, p.y), Color.WHITE, 3)
 	if spel.rit != null:
 		draw_circle(_op_kaart(spel.rit.doel), 5, Color("#7dff8a"))
-	_blokje(Spel.RACE_START, Color("#ff8a1f"))
 	# Het pakketjesdoel, met een knipperende ring
 	if spel.heeft_doel and spel.missie == null:
 		var kleur := Color("#ffd23f") if spel.fase == 0 else Color("#3ff2ff")
@@ -81,6 +82,15 @@ func _draw() -> void:
 		draw_circle(d, 4, kleur)
 		draw_arc(d, 6 + sin(nu / 150.0) * 2, 0, TAU, 20, kleur, 1.5)
 	# Belangrijke gebouwen
+	_blokje(Spel.TERMINAL, Color("#2f80ed"))
+	if Spel.thuisland():
+		_teken_thuis_plekken()
+	# Je route naar de gekozen bestemming
+	_teken_rest(nu)
+
+
+## Plekken die er alleen in Turbo Stad zijn.
+func _teken_thuis_plekken() -> void:
 	_blokje(Spel.DEPOT, Color("#ff8a1f"))
 	_blokje(Spel.WINKEL, Color("#ffd23f"))
 	_blokje(Spel.THUIS, Color("#7dff8a"))
@@ -105,7 +115,11 @@ func _draw() -> void:
 	for tr in spel.treinen:
 		_blokje(spel.spoor_punt(tr.s).p, tr.kleur, 5)
 	_blokje(Spel.GARAGE, Color("#5df2ff"))
-	# Je route naar de gekozen bestemming
+	if spel.brievenbus.size() > 0:
+		_blokje(Spel.BRIEVENBUS, Color("#ffd23f"))
+
+
+func _teken_rest(nu: int) -> void:
 	if spel.route.size() > 1:
 		var lijn := PackedVector2Array()
 		for p in spel.route:
@@ -115,8 +129,6 @@ func _draw() -> void:
 		_blokje(spel.bestemming, Color("#c77dff"))
 	if spel.bezorgbus != null:
 		_blokje(Vector2(spel.bezorgbus.x, spel.bezorgbus.y), Color("#ffb703"))
-	if spel.brievenbus.size() > 0:
-		_blokje(Spel.BRIEVENBUS, Color("#ffd23f"))
 	if spel.rc != null:
 		_blokje(Vector2(spel.rc.x, spel.rc.y), Color.WHITE, 4)
 	# Vliegtuigen en helikopters die klaarstaan: gele driehoekjes

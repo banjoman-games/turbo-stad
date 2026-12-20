@@ -688,6 +688,19 @@ func _gebouw(st: SurfaceTool, maat: Vector3, kleur: Color, plek: Vector3, zaad: 
 
 # ------------------------------------------------------------------ Oost
 
+## De witte vakken van de grote parkeerplaats in de grondtextuur.
+func _teken_parkeerplaats_in(img: Image) -> void:
+	var k := float(PX) / T
+	var naar := func(r: Rect2) -> Rect2i: return Rect2i(Vector2i(r.position * k), Vector2i((r.size * k).ceil().max(Vector2.ONE)))
+	var r := Rect2(Vector2(Stad.PARKEERPLAATS.position) * T, Vector2(Stad.PARKEERPLAATS.size) * T)
+	var wit := Color("#d8d8d0")
+	for v in Spel.parkeervakken():
+		var p: Vector2 = v[0]
+		img.fill_rect(naar.call(Rect2(p.x - 18, p.y - 23, 3, 46)), wit)
+	for y in [r.position.y + 53, r.position.y + 263]:
+		img.fill_rect(naar.call(Rect2(r.position.x + 6, y - 2, r.size.x - 12, 3)), wit)
+
+
 ## Tuinen, landingsbanen en taxilijnen van Oost in de grondtextuur.
 func _teken_oost_in(img: Image) -> void:
 	var k := float(PX) / T  # pixels in de stad -> pixels in de textuur
@@ -697,7 +710,10 @@ func _teken_oost_in(img: Image) -> void:
 		var m := t.get_center()
 		img.fill_rect(naar.call(Rect2(m.x - 3, t.position.y, 6, t.size.y)), Color("#2f7a3a"))
 		img.fill_rect(naar.call(Rect2(t.position.x, m.y - 3, t.size.x, 6)), Color("#2f7a3a"))
-	for info in [[Stad.LH_BAAN, Stad.LUCHTHAVEN, Color("#ffd23f")], [Stad.BASIS_BAAN, Stad.BASIS, Color("#7dff8a")]]:
+	var velden := [[Stad.LH_BAAN, Stad.LUCHTHAVEN, Color("#ffd23f")]]
+	if Spel.thuisland():
+		velden.append([Stad.BASIS_BAAN, Stad.BASIS, Color("#7dff8a")])
+	for info in velden:
 		var baan := Rect2(info[0].position * T, info[0].size * T)
 		img.fill_rect(naar.call(baan), Color("#2b2f36"))
 		var mx := baan.get_center().x
@@ -775,8 +791,40 @@ func _maak_oost(st: SurfaceTool, gevels: SurfaceTool, bomen: SurfaceTool) -> voi
 				_boog_dak(st, r, muur, r.size.y / 2, e.dak)
 				_doos(st, Vector3(2, muur * 0.9 + r.size.y * 0.3, r.size.y * 0.7), Color("#3a4230"), Vector3(r.end.x + 1, (muur * 0.9 + r.size.y * 0.3) / 2, m.y))  # grote deur
 	_maak_hekken(st)
+	_maak_parken(st, bomen)
+	if not Spel.thuisland():
+		return
 	var basis := Rect2(Stad.BASIS.position * T, Stad.BASIS.size * T)
 	_bord("LUCHTMACHTBASIS", Color("#3a5a2a"), Vector3(basis.position.x + 9 * T, 120, basis.position.y + 2 * T))
+
+
+## Parken in de andere landen: gewone bomen in Megastad, palmbomen op Palmeiland. Plus een paar bankjes.
+func _maak_parken(st: SurfaceTool, bomen: SurfaceTool) -> void:
+	var kroon := _cilinder_arrays(1, 0, 1, 8)
+	var stam := _cilinder_arrays(3, 4, 14, 6)
+	var palmstam := _cilinder_arrays(2.2, 3.4, 1, 6)
+	for park in spel.stad.parken:
+		for boom in park.bomen:
+			var g: float = boom[2]
+			if Stad.land == 2:
+				var hoogte := 50.0 + g * 30
+				var buig := Vector3(g * 8 - 4, 0, 4 - g * 8)  # palmen staan een beetje scheef
+				var top := Vector3(boom[0], hoogte, boom[1]) + buig
+				_voeg_toe(bomen, palmstam, Color("#8a6a45"), Transform3D(Basis.from_scale(Vector3(1, hoogte, 1)), (Vector3(boom[0], hoogte / 2, boom[1]) + buig / 2) * S))
+				for k in 6:
+					var a := TAU * k / 6.0 + g * 3
+					var richting := Vector3(cos(a), 0, sin(a))
+					var b := Basis(Vector3.UP, -a) * Basis(Vector3.BACK, -0.45) * Basis.from_scale(Vector3(30, 2, 8) * S)
+					_voeg_toe(bomen, _doos_arrays, Color("#2f9a4a") if k % 2 else Color("#3fb35a"), Transform3D(b, (top + richting * 13 - Vector3(0, 4, 0)) * S))
+				_voeg_toe(bomen, kroon, Color("#6b4a2a"), Transform3D(Basis.from_scale(Vector3(5, 6, 5)), (top + Vector3(0, -2, 0)) * S))  # kokosnoten
+			else:
+				var h := 46.0 * g + 16
+				var straal := 16.0 * g + 6
+				_voeg_toe(bomen, stam, Color("#7a5230"), Transform3D(Basis(), Vector3(boom[0], 7, boom[1]) * S))
+				_voeg_toe(bomen, kroon, Color("#2f8a4a"), Transform3D(Basis.from_scale(Vector3(straal, h, straal)), Vector3(boom[0], 12 + h / 2, boom[1]) * S))
+		var m: Vector2 = park.rect.get_center()
+		_doos(st, Vector3(40, 3, 12), Color("#8a5a3a"), Vector3(m.x, 8, m.y + 30))   # bankje
+		_doos(st, Vector3(40, 10, 3), Color("#8a5a3a"), Vector3(m.x, 13, m.y + 36))
 
 
 ## Hekken: palen, twee leuningen, gaas (dunne latjes) en prikkeldraad bovenop, midden over elke hek-tegel.
@@ -822,6 +870,78 @@ func _maak_heliplatforms(st: SurfaceTool) -> void:
 		_doos(st, Vector3(18, 0.4, 4), geel, Vector3(hp.x, 2.5, hp.y))
 
 
+## Echte deuren in de muren (dezelfde lijst als in 2D: spel.deuren()), met een lampje dat 's nachts brandt.
+func _maak_deuren(st: SurfaceTool) -> void:
+	var lampen := SurfaceTool.new()
+	lampen.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hoogtes := {"deur": 34.0, "dubbel": 38.0, "garage": 40.0, "hangar": 62.0}
+	for d in spel.deuren():
+		if d.soort == "hangar":
+			continue  # de hangar heeft in 3D al een grote deur
+		var uit: Vector2 = d.uit
+		var langs := Vector2(-uit.y, uit.x)
+		var b: float = d.breed
+		var h: float = hoogtes[d.soort]
+		# maat(breedte langs de muur, hoogte, dikte) -> Vector3 in x/z
+		var maat := func(br: float, ho: float, di: float) -> Vector3:
+			return Vector3(di, ho, br) if absf(uit.x) > 0.5 else Vector3(br, ho, di)
+		var plek := func(l: float, y: float, naar_buiten: float) -> Vector3:
+			var q: Vector2 = d.pos + langs * l + uit * naar_buiten
+			return Vector3(q.x, y, q.y)
+		match d.soort:
+			"garage", "hangar":
+				_doos(st, maat.call(b + 6, h + 4, 3), Color("#3a3f47"), plek.call(0, (h + 4) / 2, 1))
+				var y := 4.0
+				while y < h:
+					_doos(st, maat.call(b, 4, 4), Color("#9aa1ab") if int(y / 5) % 2 == 0 else Color("#7c838d"), plek.call(0, y, 1.5))
+					y += 5
+			_:
+				_doos(st, maat.call(b + 6, h + 4, 3), Color("#1d0f05"), plek.call(0, (h + 4) / 2, 1))   # kozijn
+				if d.soort == "dubbel":
+					for kant in [-1.0, 1.0]:
+						_doos(st, maat.call(b / 2 - 2, h - 2, 4), d.kleur, plek.call(kant * b / 4, h / 2, 1.5))
+						_doos(st, maat.call(b / 2 - 8, h - 12, 4.6), Color("#9fd8ff"), plek.call(kant * b / 4, h / 2 + 2, 1.5))
+				else:
+					_doos(st, maat.call(b - 2, h - 2, 4), d.kleur, plek.call(0, h / 2, 1.5))
+					_doos(st, maat.call(b - 10, 8, 4.6), Color("#9fd8ff"), plek.call(0, h - 9, 1.5))      # raampje
+					_doos(st, maat.call(3, 3, 6), Color("#ffd23f"), plek.call(b / 2 - 5, h / 2, 1.5))       # deurknop
+				_doos(st, maat.call(b + 4, 1, 14), Color("#7a5a3a"), plek.call(0, 0.5, 9))                 # deurmat
+				_doos(st, maat.call(b + 14, 2, 10), Color("#4b5563"), plek.call(0, h + 6, 5))              # afdakje
+		_doos(lampen, maat.call(4, 5, 4), Color("#fff3b0"), plek.call(b / 2 + 8, h - 4, 3))           # lampje
+	var mi := MeshInstance3D.new()
+	mi.mesh = lampen.commit()
+	mi.material_override = _autolamp_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+## Loopbrug (slurf) van de terminal naar de deur van het passagiersvliegtuig, op pootjes.
+func _maak_slurf(st: SurfaceTool) -> void:
+	var sl := Stad.SLURF
+	var m := sl.get_center()
+	_doos(st, Vector3(sl.size.x, 16, sl.size.y), Color("#c9d2dc"), Vector3(m.x, 30, m.y))
+	_doos(st, Vector3(sl.size.x + 1, 3, sl.size.y + 1), Color("#6b7280"), Vector3(m.x, 39, m.y))
+	_doos(st, Vector3(sl.size.x - 20, 4, sl.size.y + 0.6), Color("#9fd8ff"), Vector3(m.x - 6, 31, m.y))  # ramen
+	for x in [sl.position.x + 40, sl.end.x - 30]:
+		_doos(st, Vector3(4, 22, 4), Color("#6b7280"), Vector3(x, 11, m.y))
+		_doos(st, Vector3(10, 4, 14), Color("#2b2f36"), Vector3(x, 2, m.y))
+
+
+## Een P-bord bij de parkeerplaats en twee paaltjes bij de inrit van de luchthaven.
+func _maak_parkeer_en_poort(st: SurfaceTool) -> void:
+	var poort := Rect2(Vector2(Stad.LH_POORT.position) * T, Vector2(Stad.LH_POORT.size) * T)
+	for x in [poort.position.x, poort.end.x]:
+		_doos(st, Vector3(10, 26, 10), Color("#e8412c"), Vector3(x, 13, poort.position.y + 28))
+		_doos(st, Vector3(10.4, 4, 10.4), Color.WHITE, Vector3(x, 18, poort.position.y + 28))
+	if not Spel.thuisland():
+		return
+	var r := Rect2(Vector2(Stad.PARKEERPLAATS.position) * T, Vector2(Stad.PARKEERPLAATS.size) * T)
+	var bord := Vector2(r.position.x + 24, r.position.y + 158)
+	_doos(st, Vector3(3, 50, 3), Color("#9ca3af"), Vector3(bord.x, 25, bord.y))
+	_doos(st, Vector3(4, 26, 26), Color("#2f80ed"), Vector3(bord.x, 58, bord.y))
+	_bord("P", Color("#2f80ed"), Vector3(bord.x, 90, bord.y))
+
+
 ## De rode brievenbus bij je huis (op dezelfde plek als in 2D). Het vlaggetje staat los, zie `_werk_extra_bij`.
 func _maak_brievenbus(st: SurfaceTool) -> void:
 	var p := Spel.BRIEVENBUS + Vector2(14, 0)
@@ -845,7 +965,7 @@ func _maak_baanlichten() -> void:
 	var rood := Color(1, 0.25, 0.2)
 	var lamp := Vector3(2.5, 1.2, 2.5)
 	# Nieuwe banen (verticaal) op de luchthaven en de basis
-	for baan_t: Rect2i in [Stad.LH_BAAN, Stad.BASIS_BAAN]:
+	for baan_t: Rect2i in ([Stad.LH_BAAN, Stad.BASIS_BAAN] if Spel.thuisland() else [Stad.LH_BAAN]):
 		var r := Rect2(Vector2(baan_t.position) * T, Vector2(baan_t.size) * T)
 		var y := r.position.y + 20
 		while y < r.end.y - 10:
@@ -857,18 +977,6 @@ func _maak_baanlichten() -> void:
 			_doos(st, lamp, groen, Vector3(x, 1, r.position.y + 6))
 			_doos(st, lamp, rood, Vector3(x, 1, r.end.y - 6))
 			x += 22
-	# De oude baan (horizontaal) bij Vliegveld Turbo Stad
-	var oud := Rect2(74 * T + 20, 52 * T + 10, 14 * T - 40, 2 * T - 20)
-	var ox := oud.position.x + 20
-	while ox < oud.end.x - 10:
-		for y in [oud.position.y + 5, oud.end.y - 5]:
-			_doos(st, lamp, wit, Vector3(ox, 1, y))
-		ox += 56
-	var oy := oud.position.y + 12
-	while oy < oud.end.y - 6:
-		_doos(st, lamp, groen, Vector3(oud.position.x + 5, 1, oy))
-		_doos(st, lamp, rood, Vector3(oud.end.x - 5, 1, oy))
-		oy += 20
 	# Een kring van groene lampjes rond elk heliplatform
 	for hp: Vector2 in Spel.HELIPLATFORMS:
 		for k in 8:
@@ -1093,6 +1201,7 @@ func _maak_grond() -> void:
 	var kleuren := {
 		Stad.WEG: Color("#3b4048"), Stad.STOEP: Color("#b9b4a8"), Stad.GEBOUW: Color("#8a8f98"),
 		Stad.PARK: Color("#5fb35a"), Stad.VLIEGVELD: Color("#4a4f57"), Stad.CIRCUIT: Color("#4f9a4a"), Stad.HEK: Color("#5a9a50"),
+		Stad.ZAND: Color("#f0d9a0"),
 	}
 	var streep := Color("#e8e4d0")
 	for ty in NY:
@@ -1111,7 +1220,9 @@ func _maak_grond() -> void:
 						img.fill_rect(Rect2i(tx * PX + k, ty * PX + 3, 2, PX - 6), Color.WHITE)
 					else:
 						img.fill_rect(Rect2i(tx * PX + 3, ty * PX + k, PX - 6, 2), Color.WHITE)
-	_teken_circuit_in(img)
+	if Spel.thuisland():
+		_teken_circuit_in(img)
+		_teken_parkeerplaats_in(img)
 	_teken_oost_in(img)
 	img.generate_mipmaps()
 
@@ -1192,7 +1303,7 @@ func _maak_stad() -> void:
 		var z0 := float(b.y0 * T)
 		var mx := x0 + s / 2
 		var mz := z0 + s / 2
-		if b.circuit or b.soort == "vliegveld2":
+		if b.circuit or b.soort == "parkeer2":
 			continue
 		if b.park:
 			_voeg_toe(vijvers, vijver, Color("#4ab3e8"), Transform3D(Basis(), Vector3(x0 + s * 0.72, 0.5, z0 + s * 0.28) * S))
@@ -1205,10 +1316,7 @@ func _maak_stad() -> void:
 				_voeg_toe(bomen, kroon, Color("#2f8a4a"),
 					Transform3D(Basis.from_scale(Vector3(straal, hoogte, straal)), Vector3(bx, 12 + hoogte / 2, bz) * S))
 			continue
-		if b.soort == "vliegveld":
-			_doos(st, Vector3(30, 70, 30), Color("#d1d5db"), Vector3(mx + 80, 35, mz + 80))
-			_doos(st, Vector3(40, 14, 40), Color("#5df2ff"), Vector3(mx + 80, 77, mz + 80))
-			_bord("VLIEGVELD", Color("#b07a3a"), Vector3(mx, 110, mz))
+		if b.soort == "parkeer":
 			continue
 
 		var info: Array = Stad.GEBOUW_INFO.get(b.soort, [])
@@ -1231,6 +1339,14 @@ func _maak_stad() -> void:
 	_maak_oost(st, gevels, bomen)
 	_maak_heliplatforms(st)
 	_maak_baanlichten()
+	_maak_parkeer_en_poort(st)
+	_maak_deuren(st)
+	_maak_slurf(st)
+	if not Spel.thuisland():
+		_maak_lantaarns(st)
+		_maak_straatbomen(bomen)
+		_maak_stad_af(st, gevels, vijvers)
+		return
 	_maak_brievenbus(st)
 
 	# Gevangeniseiland
@@ -1243,6 +1359,10 @@ func _maak_stad() -> void:
 	_maak_spoor(st)
 	_maak_lantaarns(st)
 	_maak_straatbomen(bomen)
+	_maak_stad_af(st, gevels, vijvers)
+
+
+func _maak_stad_af(st: SurfaceTool, gevels: SurfaceTool, vijvers: SurfaceTool) -> void:
 	add_child(_maak_mesh_instance(st))
 	var gevel_model := MeshInstance3D.new()
 	gevel_model.mesh = gevels.commit()
@@ -1631,6 +1751,13 @@ func _vliegtuig_mesh(kleur: Color, politie: bool) -> Mesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var lampen := SurfaceTool.new()
 	lampen.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if kleur == Stad.JUMBO_KLEUR:
+		_passagiersvliegtuig(st, lampen)
+		var jumbo := _commit(st)
+		lampen.set_material(_autolamp_mat)
+		lampen.commit(jumbo)
+		_auto_meshes[sleutel] = _schaal_mesh(jumbo, 1.6, 7.5)
+		return _auto_meshes[sleutel]
 	if kleur == Stad.JET_KLEUR:
 		_straaljager(st)
 		_landingsgestel(st, 24, -8, 6, 2.5)
@@ -1658,6 +1785,31 @@ func _vliegtuig_mesh(kleur: Color, politie: bool) -> Mesh:
 
 ## Landingsgestel: een neuswiel op x = `neus` en twee hoofdwielen op x = `hoofd`, z = ±`breed`.
 ## `onder` = onderkant van de romp. Het vliegtuig wordt daarna opgetild (zie _schaal_mesh).
+## Passagiersvliegtuig (neus naar +x): lange witte romp met ramen, schuine vleugels, vier motoren en een rode staart.
+func _passagiersvliegtuig(st: SurfaceTool, lampen: SurfaceTool) -> void:
+	var wit := Stad.JUMBO_KLEUR
+	var grijs := Color("#c9d2dc")
+	_doos(st, Vector3(116, 15, 15), wit, Vector3(0, 10, 0))                 # romp
+	_doos(st, Vector3(10, 11, 11), wit, Vector3(62, 9, 0))                  # neus
+	_doos(st, Vector3(6, 7, 7), wit, Vector3(69, 8, 0))
+	_doos(st, Vector3(14, 10, 10), wit, Vector3(-64, 13, 0))                # staartkegel
+	_doos(st, Vector3(5, 4, 12), Color("#1b2a3a"), Vector3(64, 13, 0))      # cockpitramen
+	_doos(st, Vector3(96, 2.2, 15.4), Color("#2b3a4a"), Vector3(-2, 13, 0)) # rij ramen
+	_doos(st, Vector3(110, 2, 15.3), Color("#2f80ed"), Vector3(0, 8, 0))    # blauwe streep
+	for kant in [-1.0, 1.0]:
+		for i in 6:  # schuine vleugel van blokjes
+			_doos(st, Vector3(16, 2, 9), grijs, Vector3(6 - i * 4.4, 5, kant * (11 + i * 8.5)))
+		for z in [22.0, 38.0]:  # motoren onder de vleugel
+			var x: float = 12.0 - z * 0.45
+			_voeg_toe(st, _cilinder_arrays(4, 3.6, 16, 10), Color("#9aa3ad"), Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(x, 0.5, kant * z) * S))
+			_voeg_toe(st, _cilinder_arrays(2.6, 2.6, 16.4, 10), Color("#2b2f36"), Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(x, 0.5, kant * z) * S))
+		_doos(st, Vector3(12, 2, 20), grijs, Vector3(-60, 14, kant * 12))      # stabilo
+	_doos(st, Vector3(16, 24, 2.4), Color("#e8412c"), Vector3(-60, 30, 0))    # staartvin
+	_doos(st, Vector3(10, 8, 2.6), Color.WHITE, Vector3(-60, 32, 0))          # logo
+	_landingsgestel(st, 50, -6, 10, 2.5)
+	_lampjes(lampen, -16, 58, Vector3(-62, 43, 0), Vector3(73, 6, 0))
+
+
 func _landingsgestel(st: SurfaceTool, neus: float, hoofd: float, breed: float, onder: float) -> void:
 	var grijs := Color("#9aa1ab")
 	var band := Color("#1d1d26")
@@ -1801,7 +1953,7 @@ func _werk_extra_bij() -> void:
 	# Bezorgbusje, wrakken, racers, boten, politiebusje
 	# Vlaggetje van de brievenbus: omhoog (geel) als er post in ligt
 	var bus_p := Spel.BRIEVENBUS + Vector2(14, 0)
-	if dichtbij.call(bus_p):
+	if Spel.thuisland() and dichtbij.call(bus_p):
 		if spel.brievenbus.is_empty():
 			_zet("bbvlag", _blok_mesh("bbvlag_neer", [[Vector3(1, 1.5, 10), Color("#9ca3af"), Vector3(8.6, 15, -2)],
 				[Vector3(1, 4, 4), Color("#9ca3af"), Vector3(8.6, 15, -7)]]), bus_p)
@@ -2015,13 +2167,16 @@ func _maak_schijven() -> void:
 	var plekken := [[Spel.THUIS, "#7dff8a"], [Spel.ZIEKENHUIS, "#ff4d5e"], [Spel.GARAGE, "#5df2ff"],
 		[Spel.GYM, "#ff9f1c"], [Spel.MISSIEBORD, "#c77dff"], [Spel.HANGAR, "#ffd23f"], [Spel.RACE_START, "#ff8a1f"],
 		[Spel.HELIWINKEL, "#ffd23f"], [Spel.BANK, "#14532d"], [Spel.VILLA, "#ffd23f"],
-		[Spel.RHUIS, "#ff8a1f"], [Spel.BRIEVENBUS, "#e11d48"]]
+		[Spel.RHUIS, "#ff8a1f"], [Spel.BRIEVENBUS, "#e11d48"], [Spel.TERMINAL, "#2f80ed"]]
+	if not Spel.thuisland():
+		plekken = [[Spel.HANGAR, "#ffd23f"], [Spel.HELIWINKEL, "#ffd23f"], [Spel.TERMINAL, "#2f80ed"]]
 	for st in spel.stations:
 		plekken.append([st.pos, "#ff5dd2"])
-	for hp in Spel.INBRAAK_HUIZEN:
-		plekken.append([hp, "#e8412c"])
-	for g in spel.garages:
-		plekken.append([g.pos, "#9ca3af"])
+	if Spel.thuisland():
+		for hp in Spel.INBRAAK_HUIZEN:
+			plekken.append([hp, "#e8412c"])
+		for g in spel.garages:
+			plekken.append([g.pos, "#9ca3af"])
 	var schijf := CylinderMesh.new()
 	schijf.top_radius = 20 * S
 	schijf.bottom_radius = 20 * S

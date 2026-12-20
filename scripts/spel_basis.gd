@@ -15,6 +15,7 @@ signal bericht(tekst: String)  ## de opdracht bovenin beeld
 signal melding(tekst: String)  ## een korte pop-up in het midden
 signal gepakt(titel: String, tekst: String)      ## GEPAKT! of K.O.
 signal paneel(soort: String)                     ## open een venster (kluis, garage, telefoon...)
+signal reizen                                   ## je vliegt naar een ander land: main laadt de wereld opnieuw
 signal geluid(naam: String)   ## vraag om een geluidje ("toeter_<type>", "munt", "pakket")
 
 const T := Stad.T
@@ -262,6 +263,11 @@ func _init() -> void:
 
 
 ## Is de speler nu in de lucht (vliegen, parachute of op een dak)?
+## Ben je in Turbo Stad (land 0)? In de andere landen zijn er geen missies, trein, garages, gevangenis enz.
+static func thuisland() -> bool:
+	return Stad.land == 0
+
+
 func vliegend() -> bool:
 	return (not te_voet and soort != "auto" and hoogte > 0) or parachute >= 0 or op_dak
 
@@ -1074,6 +1080,10 @@ func nieuwe_opdracht() -> void:
 	if verkenmodus:
 		heeft_doel = false
 		bericht.emit("Verkenmodus: ontdek de stad!")
+		return
+	if not thuisland():
+		heeft_doel = false
+		bericht.emit("Op vakantie in %s! Verken het land. Terug naar huis? Ga naar de luchthaven." % Stad.LANDEN[Stad.land].naam)
 		return
 	heeft_doel = true
 	doel = DEPOT
