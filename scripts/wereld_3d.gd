@@ -82,7 +82,7 @@ void fragment() {
 """
 
 ## Lampjes van auto's: de kleur komt uit het model, 's nachts gaan ze gloeien.
-## Een alpha van 0.5 in de vertex color betekent "altijd aan" (zwaailichten).
+## Een alpha van 0.5 in de vertex color betekent "altijd aan" (zwaailichten), 0.25 = knipperlicht.
 const AUTOLAMP_SHADER := """
 shader_type spatial;
 
@@ -97,7 +97,8 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = 0.3;
 	float altijd = step(COLOR.a, 0.75);
-	EMISSION = c * mix(0.1 + 3.0 * nacht, 2.5, altijd);
+	float knipper = step(COLOR.a, 0.35);
+	EMISSION = c * mix(0.1 + 3.0 * nacht, 2.5, altijd) * mix(1.0, step(0.75, fract(TIME * 1.1)), knipper);
 }
 """
 
@@ -599,7 +600,13 @@ func _volg_camera(delta: float) -> void:
 	# In een auto schijnt de koplamp vooruit en een beetje omlaag
 	var voor := Vector2.from_angle(a)
 	_koplamp_spot.position = naar_3d(p + voor * 18, alt + 14)
-	_koplamp_spot.look_at(naar_3d(p + voor * 220, alt), Vector3.UP)
+	if lucht and alt > 1:
+		# Landingslicht: schuin omlaag, naar de grond voor je
+		_koplamp_spot.look_at(naar_3d(p + voor * (120 + alt * 0.4), 0), Vector3.UP)
+		_koplamp_spot.spot_range = (alt * 1.6 + 260) * S
+	else:
+		_koplamp_spot.look_at(naar_3d(p + voor * 220, alt), Vector3.UP)
+		_koplamp_spot.spot_range = 360 * S
 
 
 # ------------------------------------------------------------------ bouwstenen
@@ -801,6 +808,77 @@ func _maak_hekken(st: SurfaceTool) -> void:
 					_doos(st, maat.call(0.8, 36, 0.8), gaas, Vector3(p.x, 22, p.y))  # gaas
 					k += 7.0
 			_doos(st, Vector3(3, 48, 3), grijs, Vector3(m.x, 24, m.y))  # paal
+
+
+## Heliplatforms: een verhoogd rond platform met een gele ring en een grote H.
+func _maak_heliplatforms(st: SurfaceTool) -> void:
+	for hp: Vector2 in Spel.HELIPLATFORMS:
+		_voeg_toe(st, _cilinder_arrays(44, 46, 2, 24), Color("#3a3f47"), Transform3D(Basis(), Vector3(hp.x, 1, hp.y) * S))
+		_voeg_toe(st, _cilinder_arrays(40, 40, 0.3, 24), Color("#ffd23f"), Transform3D(Basis(), Vector3(hp.x, 2.1, hp.y) * S))
+		_voeg_toe(st, _cilinder_arrays(36, 36, 0.3, 24), Color("#2b2f38"), Transform3D(Basis(), Vector3(hp.x, 2.3, hp.y) * S))
+		var geel := Color("#ffd23f")
+		_doos(st, Vector3(4, 0.4, 26), geel, Vector3(hp.x - 9, 2.5, hp.y))   # de H
+		_doos(st, Vector3(4, 0.4, 26), geel, Vector3(hp.x + 9, 2.5, hp.y))
+		_doos(st, Vector3(18, 0.4, 4), geel, Vector3(hp.x, 2.5, hp.y))
+
+
+## De rode brievenbus bij je huis (op dezelfde plek als in 2D). Het vlaggetje staat los, zie `_werk_extra_bij`.
+func _maak_brievenbus(st: SurfaceTool) -> void:
+	var p := Spel.BRIEVENBUS + Vector2(14, 0)
+	var rood := Color("#e11d48")
+	_doos(st, Vector3(3, 12, 3), Color("#5b5f66"), Vector3(p.x, 6, p.y))          # paal
+	_doos(st, Vector3(16, 9, 12), rood, Vector3(p.x, 16, p.y))                     # kast
+	# Ronde bovenkant: een liggende cilinder
+	_voeg_toe(st, _cilinder_arrays(6, 6, 16, 12), rood, Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(p.x, 20.5, p.y) * S))
+	for z in [-6.1, 6.1]:
+		_doos(st, Vector3(9, 1.5, 0.4), Color("#1d0f05"), Vector3(p.x, 17, p.y + z))  # gleuf voor en achter
+	_doos(st, Vector3(10, 0.5, 0.4), Color.WHITE, Vector3(p.x, 13, p.y + 6.1))       # wit streepje
+
+
+## Lichtjes op de startbanen en rond de heliplatforms ('s nachts goed te zien).
+## Wit langs de randen, groen aan het begin en rood aan het eind. Eén model met het lampjes-materiaal.
+func _maak_baanlichten() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var wit := Color("#fff6d8")
+	var groen := Color(0.3, 1, 0.4)
+	var rood := Color(1, 0.25, 0.2)
+	var lamp := Vector3(2.5, 1.2, 2.5)
+	# Nieuwe banen (verticaal) op de luchthaven en de basis
+	for baan_t: Rect2i in [Stad.LH_BAAN, Stad.BASIS_BAAN]:
+		var r := Rect2(Vector2(baan_t.position) * T, Vector2(baan_t.size) * T)
+		var y := r.position.y + 20
+		while y < r.end.y - 10:
+			for x in [r.position.x + 6, r.end.x - 6]:
+				_doos(st, lamp, wit, Vector3(x, 1, y))
+			y += 56
+		var x := r.position.x + 12
+		while x < r.end.x - 6:
+			_doos(st, lamp, groen, Vector3(x, 1, r.position.y + 6))
+			_doos(st, lamp, rood, Vector3(x, 1, r.end.y - 6))
+			x += 22
+	# De oude baan (horizontaal) bij Vliegveld Turbo Stad
+	var oud := Rect2(74 * T + 20, 52 * T + 10, 14 * T - 40, 2 * T - 20)
+	var ox := oud.position.x + 20
+	while ox < oud.end.x - 10:
+		for y in [oud.position.y + 5, oud.end.y - 5]:
+			_doos(st, lamp, wit, Vector3(ox, 1, y))
+		ox += 56
+	var oy := oud.position.y + 12
+	while oy < oud.end.y - 6:
+		_doos(st, lamp, groen, Vector3(oud.position.x + 5, 1, oy))
+		_doos(st, lamp, rood, Vector3(oud.end.x - 5, 1, oy))
+		oy += 20
+	# Een kring van groene lampjes rond elk heliplatform
+	for hp: Vector2 in Spel.HELIPLATFORMS:
+		for k in 8:
+			var a := TAU * k / 8.0
+			_doos(st, Vector3(2.5, 2, 2.5), groen, Vector3(hp.x + cos(a) * 42, 2.5, hp.y + sin(a) * 42))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = _autolamp_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 
 ## Een zadeldak: twee schuine vlakken met de nok langs x, en twee driehoekige puntgevels.
@@ -1151,6 +1229,9 @@ func _maak_stad() -> void:
 			_bord(info[0], Color(info[1]), Vector3(mx, h + 30, mz))
 
 	_maak_oost(st, gevels, bomen)
+	_maak_heliplatforms(st)
+	_maak_baanlichten()
+	_maak_brievenbus(st)
 
 	# Gevangeniseiland
 	var ex := (Stad.ISL_X0 + 2) * T
@@ -1548,10 +1629,16 @@ func _vliegtuig_mesh(kleur: Color, politie: bool) -> Mesh:
 		return _auto_meshes[sleutel]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lampen := SurfaceTool.new()
+	lampen.begin(Mesh.PRIMITIVE_TRIANGLES)
 	if kleur == Stad.JET_KLEUR:
 		_straaljager(st)
 		_landingsgestel(st, 24, -8, 6, 2.5)
-		_auto_meshes[sleutel] = _schaal_mesh(_commit(st), 1.5, 7.5)
+		_lampjes(lampen, -22, 27.3, Vector3(-22, 19.8, 4), Vector3(36.5, 6, 0))
+		var jet := _commit(st)
+		lampen.set_material(_autolamp_mat)
+		lampen.commit(jet)
+		_auto_meshes[sleutel] = _schaal_mesh(jet, 1.5, 7.5)
 		return _auto_meshes[sleutel]
 	var romp := Color("#f4f6fb") if politie else kleur
 	_doos(st, Vector3(56, 9, 10), romp, Vector3(0, 6, 0))
@@ -1560,7 +1647,11 @@ func _vliegtuig_mesh(kleur: Color, politie: bool) -> Mesh:
 	_doos(st, Vector3(8, 2, 20), kleur if not politie else Color("#1f3f8f"), Vector3(-24, 8, 0))
 	_doos(st, Vector3(8, 5, 8), Color("#1b2a3a"), Vector3(14, 11, 0))
 	_landingsgestel(st, 18, 2, 9, 1.5)
-	var mesh := _schaal_mesh(_commit(st), 1.6, 7.5)
+	_lampjes(lampen, 4, 25.5, Vector3(-24, 18.8, 0), Vector3(28.5, 6, 0))
+	var romp_mesh := _commit(st)
+	lampen.set_material(_autolamp_mat)
+	lampen.commit(romp_mesh)
+	var mesh := _schaal_mesh(romp_mesh, 1.6, 7.5)
 	_auto_meshes[sleutel] = mesh
 	return mesh
 
@@ -1580,16 +1671,26 @@ func _landingsgestel(st: SurfaceTool, neus: float, hoofd: float, breed: float, o
 		_voeg_toe(st, wiel, band, Transform3D(draai, Vector3(p.x, grond, p.z - 1.2) * S))
 
 
-## Maakt een vliegtuigmodel groter en tilt het op (zodat het op zijn wielen staat).
+## Navigatielichten: rood links en groen rechts op de vleugelpunten (x = `vleugel_x`, z = ±`span`),
+## een rood knipperlicht op de staart en een witte landingslamp voorop.
+func _lampjes(lampen: SurfaceTool, vleugel_x: float, span: float, staart: Vector3, neus: Vector3) -> void:
+	_doos(lampen, Vector3(3, 2.5, 1.2), Color(1, 0.2, 0.2), Vector3(vleugel_x, 6, -span))
+	_doos(lampen, Vector3(3, 2.5, 1.2), Color(0.2, 1, 0.3), Vector3(vleugel_x, 6, span))
+	_doos(lampen, Vector3(2, 2, 2), Color(1, 0.15, 0.15, 0.25), staart)
+	_doos(lampen, Vector3(1, 3, 4), Color("#fffbd0"), neus)
+
+
+## Maakt een model groter en tilt het op (zodat het op zijn wielen of ski's staat). Alle delen schalen mee.
 func _schaal_mesh(mesh: ArrayMesh, factor: float, optillen: float) -> ArrayMesh:
-	var arrays := mesh.surface_get_arrays(0)
-	var punten: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	for i in punten.size():
-		punten[i] = (punten[i] + Vector3(0, optillen * S, 0)) * factor
-	arrays[Mesh.ARRAY_VERTEX] = punten
 	var nieuw := ArrayMesh.new()
-	nieuw.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	nieuw.surface_set_material(0, _kleur_mat)
+	for s in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(s)
+		var punten: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i in punten.size():
+			punten[i] = (punten[i] + Vector3(0, optillen * S, 0)) * factor
+		arrays[Mesh.ARRAY_VERTEX] = punten
+		nieuw.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		nieuw.surface_set_material(s, mesh.surface_get_material(s))
 	return nieuw
 
 
@@ -1625,14 +1726,31 @@ func _heli_mesh(kleur: Color) -> Mesh:
 		return _auto_meshes[sleutel]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_doos(st, Vector3(28, 14, 18), kleur, Vector3(0, 8, 0))
-	_doos(st, Vector3(30, 4, 4), kleur, Vector3(-26, 10, 0))
-	_doos(st, Vector3(8, 8, 14), Color("#9fd8ff"), Vector3(12, 10, 0))
-	_doos(st, Vector3(70, 1.5, 4), Color("#1d0f05"), Vector3(0, 18, 0))
-	_doos(st, Vector3(4, 1.5, 70), Color("#1d0f05"), Vector3(0, 18, 0))
-	_doos(st, Vector3(24, 2, 2), Color("#1d0f05"), Vector3(0, 1, -8))
-	_doos(st, Vector3(24, 2, 2), Color("#1d0f05"), Vector3(0, 1, 8))
+	var donker := Color("#2b2f36")
+	# Landingsgestel: twee ski's met elk twee pootjes
+	for kant in [-1.0, 1.0]:
+		_doos(st, Vector3(30, 1.6, 1.8), donker, Vector3(0, 0.8, kant * 10))
+		_doos(st, Vector3(3, 1.6, 1.8), donker, Vector3(15.5, 1.8, kant * 10))   # opgebogen puntje
+		for x in [-7.0, 7.0]:
+			_doos(st, Vector3(1.3, 6, 1.3), Color("#9aa1ab"), Vector3(x, 4.5, kant * 9))
+	_doos(st, Vector3(28, 14, 18), kleur, Vector3(0, 14, 0))
+	_doos(st, Vector3(30, 4, 4), kleur, Vector3(-26, 16, 0))
+	_doos(st, Vector3(7, 9, 1.5), kleur.darkened(0.2), Vector3(-40, 20, 0))          # staartvin
+	_doos(st, Vector3(1.5, 7, 1.5), donker, Vector3(-40, 17, 3))                     # staartrotor
+	_doos(st, Vector3(8, 8, 14), Color("#9fd8ff"), Vector3(12, 16, 0))
+	_doos(st, Vector3(3, 4, 3), donker, Vector3(0, 23, 0))                            # rotoras
+	_doos(st, Vector3(70, 1.5, 4), Color("#1d0f05"), Vector3(0, 25, 0))
+	_doos(st, Vector3(4, 1.5, 70), Color("#1d0f05"), Vector3(0, 25, 0))
+	var lampen := SurfaceTool.new()
+	lampen.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_doos(lampen, Vector3(2, 2, 2), Color(1, 0.15, 0.15, 0.25), Vector3(-40, 25, 0))   # knipperlicht op de staart
+	_doos(lampen, Vector3(1.5, 2, 2), Color(1, 0.2, 0.2), Vector3(3, 14, -9.2))       # rood links
+	_doos(lampen, Vector3(1.5, 2, 2), Color(0.2, 1, 0.3), Vector3(3, 14, 9.2))        # groen rechts
+	_doos(lampen, Vector3(1, 2.5, 4), Color("#fffbd0"), Vector3(14.2, 9, 0))          # landingslamp
 	var mesh := _commit(st)
+	lampen.set_material(_autolamp_mat)
+	lampen.commit(mesh)
+	mesh = _schaal_mesh(mesh, 1.4, 2.0)  # iets groter, en hij staat op het platform (2 hoog)
 	_auto_meshes[sleutel] = mesh
 	return mesh
 
@@ -1681,6 +1799,15 @@ func _werk_extra_bij() -> void:
 			var kl: Color = tr.kleur if k == 0 else Color("#2563eb")
 			_zet("trein%d_%d" % [ti, k], _blok_mesh("wagon" + kl.to_html(), [[Vector3(60, 20, 24), kl, Vector3(0, 12, 0)], [Vector3(52, 6, 25), Color("#9fd8ff"), Vector3(0, 16, 0)]]), p, a, 48)
 	# Bezorgbusje, wrakken, racers, boten, politiebusje
+	# Vlaggetje van de brievenbus: omhoog (geel) als er post in ligt
+	var bus_p := Spel.BRIEVENBUS + Vector2(14, 0)
+	if dichtbij.call(bus_p):
+		if spel.brievenbus.is_empty():
+			_zet("bbvlag", _blok_mesh("bbvlag_neer", [[Vector3(1, 1.5, 10), Color("#9ca3af"), Vector3(8.6, 15, -2)],
+				[Vector3(1, 4, 4), Color("#9ca3af"), Vector3(8.6, 15, -7)]]), bus_p)
+		else:
+			_zet("bbvlag", _blok_mesh("bbvlag_op", [[Vector3(1, 16, 1), Color("#d1d5db"), Vector3(8.6, 22, 0)],
+				[Vector3(1, 6, 8), Color("#ffd23f"), Vector3(8.6, 27, -4.5)]]), bus_p)
 	if spel.bezorgbus != null:
 		_zet("bus", _auto_mesh("van", Color("#ffb703"), false), Vector2(spel.bezorgbus.x, spel.bezorgbus.y), spel.bezorgbus.a)
 	for i in spel.wrakken.size():
@@ -1756,7 +1883,7 @@ func _werk_dag_nacht_bij() -> void:
 	_grond_mat.set_shader_parameter("nat", spel.nat)
 	_werk_bliksem_bij(dk)
 	# Te voet een lampje om je heen, in een auto een echte koplampbundel
-	var in_auto := not spel.te_voet and not Spel.is_lucht(spel.soort) and spel.gevangenis == null
+	var in_auto := not spel.te_voet and spel.gevangenis == null  # ook vliegtuig/heli: landingslicht
 	_koplamp.light_energy = 0.0 if in_auto else dk * 1.6
 	_koplamp.visible = dk > 0 and not in_auto
 	_koplamp_spot.light_energy = dk * 6.0 if in_auto else 0.0

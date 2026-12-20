@@ -143,15 +143,20 @@ static func straaljager(ci: CanvasItem, p: Vector2, hoek: float, hoogte: float) 
 
 
 static func heli(ci: CanvasItem, p: Vector2, hoek: float, kleur: Color, hoogte: float, politie := false) -> void:
-	var k := 1 + 0.4 * hoogte
+	hoogte = zicht(hoogte)
+	var k := (1 + 0.4 * hoogte) * 1.4
 	var sh := hoogte * 45
 	var rot := Time.get_ticks_msec() / (35.0 if hoogte > 0 else 160.0)
 	ci.draw_set_transform(p + Vector2(sh, sh * 0.8), hoek, Vector2(k, k))
 	ci.draw_colored_polygon(ellips(Vector2.ZERO, Vector2(14, 9)), Color(0, 0, 0, 0.25))
 	ci.draw_rect(Rect2(-31, -2, 22, 4), Color(0, 0, 0, 0.25))
 	ci.draw_set_transform(p, hoek, Vector2(k, k))
-	ci.draw_line(Vector2(-9, -11), Vector2(13, -11), RAND, 2)
-	ci.draw_line(Vector2(-9, 11), Vector2(13, 11), RAND, 2)
+	# Ski's (landingsgestel) met pootjes
+	for z in [-11.0, 11.0]:
+		ci.draw_line(Vector2(-10, z), Vector2(14, z), RAND, 2.5)
+		ci.draw_line(Vector2(14, z), Vector2(16, z * 0.85), RAND, 2)
+		for x in [-5.0, 6.0]:
+			ci.draw_line(Vector2(x, z), Vector2(x, z * 0.7), Color("#9aa1ab"), 1.5)
 	var romp := Color("#f4f6fb") if politie else kleur
 	ci.draw_rect(Rect2(-31, -2.5, 22, 5), romp)
 	ci.draw_rect(Rect2(-31, -2.5, 22, 5), RAND, false, 2)

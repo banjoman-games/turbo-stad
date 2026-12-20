@@ -511,9 +511,15 @@ func _teken_extra(ci: CanvasItem) -> void:
 	ci.draw_rect(Rect2(h, Vector2(140, 60)), Color("#1d0f05"), false, 4)
 	_tekst(ci, h + Vector2(0, 38), 140, "HANGAR", 18)
 	for hp in Spel.HELIPLATFORMS:
-		ci.draw_circle(hp, 30, Color("#2b2f38"))
-		ci.draw_arc(hp, 30, 0, TAU, 32, Color("#ffd23f"), 3)
-		_tekst(ci, hp + Vector2(-30, 10), 60, "H", 28, Color("#ffd23f"))
+		ci.draw_circle(hp + Vector2(4, 4), 46, Color(0, 0, 0, 0.25))
+		ci.draw_circle(hp, 46, Color("#3a3f47"))
+		ci.draw_circle(hp, 40, Color("#ffd23f"))
+		ci.draw_circle(hp, 36, Color("#2b2f38"))
+		ci.draw_rect(Rect2(hp + Vector2(-11, -13), Vector2(4, 26)), Color("#ffd23f"))
+		ci.draw_rect(Rect2(hp + Vector2(7, -13), Vector2(4, 26)), Color("#ffd23f"))
+		ci.draw_rect(Rect2(hp + Vector2(-9, -2), Vector2(18, 4)), Color("#ffd23f"))
+		for k in 8:
+			ci.draw_circle(hp + Vector2.from_angle(TAU * k / 8.0) * 42, 2.5, Color("#7dff8a"))
 	var toren := Spel.HELIWINKEL + Vector2(-22, -70)
 	ci.draw_rect(Rect2(toren + Vector2(8, 8), Vector2(44, 44)), Color(0, 0, 0, 0.3))
 	ci.draw_rect(Rect2(toren, Vector2(44, 44)), Color("#d1d5db"))
