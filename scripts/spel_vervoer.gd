@@ -39,6 +39,8 @@ const TAXI_PLEKKEN := ["het station", "de haven", "het strand", "het ziekenhuis"
 var stations: Array[Dictionary] = []   ## n, s, p (perron), n_ (richting), pos (ingang)
 var treinen: Array[Dictionary] = []
 var trein_rit = null                   ## Dictionary: van, naar, fase (wacht/rit), tr
+var perron := -1                       ## op welk perron je staat (-1 = niet), daar wacht je op de trein
+const PERRON_H := 48.0                 ## hoogte van het perron (het spoor ligt op 46)
 var station_nu := 0                    ## voor het stationsvenster
 
 var val_vliegtuig = null               ## een vliegtuig waar je uit bent gesprongen
@@ -163,7 +165,18 @@ func _maak_spoor() -> void:
 		["West", 2 * SPOOR_B + SPOOR_H + SPOOR_Y1 - 37.5 * T]]
 	for st in lijst:
 		var sp := spoor_punt(st[1])
-		stations.append({"n": st[0], "s": st[1], "p": sp.p, "r": sp.n, "pos": sp.p + sp.n * T * 1.5})
+		# r wijst van het spoor naar de stoep, langs = in de richting van het spoor
+		var r: Vector2 = sp.n
+		var langs := Vector2(-r.y, r.x)
+		var lang := 5 * T
+		var c: Vector2 = sp.p + r * 32
+		stations.append({"n": st[0], "s": st[1], "p": sp.p, "r": r, "langs": langs,
+			"pos": sp.p + r * 92 - langs * 60,          # voor het loket (kaartjes kopen)
+			"loket": sp.p + r * 120 - langs * 60,        # het loket zelf, tegen de gebouwen
+			"trap": sp.p + r * 92 + langs * 175,         # onderaan de trap
+			"trap_top": sp.p + r * 40 + langs * 60,      # bovenaan: waar de loopbrug op het perron komt
+			"c": c,                                       # midden van het perron
+			"perron": Rect2(c - (langs * lang + r * 34).abs() / 2, (langs * lang + r * 34).abs())})
 	treinen.append({"s": stations[0].s - 500, "v": 0.0, "stop": 0, "volgende": 0, "bij": -1, "kleur": Color("#e11d48")})
 	treinen.append({"s": stations[3].s - 300, "v": 0.0, "stop": 0, "volgende": 3, "bij": -1, "kleur": Color("#16a34a")})
 
@@ -190,7 +203,7 @@ func _trein_tik() -> void:
 				tr.s = fposmod(tr.s + tr.v, SPOOR_LENGTE)
 	if trein_rit != null and trein_rit.fase == "wacht":
 		var st: Dictionary = stations[trein_rit.van]
-		if not te_voet or pos.distance_to(st.pos) > 160:
+		if not te_voet or (perron != trein_rit.van and pos.distance_to(st.c) > 280):
 			geld += KAARTJE
 			melding.emit("Je liep weg van het perron. Je krijgt je €%d terug." % KAARTJE)
 			trein_rit = null
@@ -204,15 +217,17 @@ func _trein_tik() -> void:
 func _trein_aan(k: int, tr: Dictionary) -> void:
 	if trein_rit == null:
 		return
-	if trein_rit.fase == "wacht" and k == trein_rit.van and te_voet:
+	if trein_rit.fase == "wacht" and k == trein_rit.van and te_voet and bij_instap(k):
 		trein_rit.fase = "rit"
 		trein_rit.tr = tr
+		perron = -1
 		melding.emit("Instappen! Op weg naar station " + stations[trein_rit.naar].n)
 	elif trein_rit.fase == "rit" and trein_rit.tr == tr and k == trein_rit.naar:
-		pos = stations[k].pos
+		pos = stations[k].c
+		perron = k
 		sloten["station%d" % k] = true
 		trein_rit = null
-		melding.emit("Station %s! Uitstappen." % stations[k].n)
+		melding.emit("Station %s! Uitstappen en de trap af." % stations[k].n)
 		if missie != null and missie.has("trein_klaar") and k == 0:
 			missie.trein_klaar = true
 
@@ -225,11 +240,84 @@ func koop_kaartje(j: int) -> void:
 		return
 	geld -= KAARTJE
 	trein_rit = {"van": station_nu, "naar": j, "fase": "wacht", "tr": null}
-	for tr in treinen:
-		if tr.bij == station_nu:
-			_trein_aan(station_nu, tr)
+	melding.emit("Kaartje gekocht! Loop de trap op en ga in het roze rondje op het perron staan.")
+
+
+## Een station van dichtbij, in eigen coördinaten: a = langs het spoor, b = van het spoor naar de stoep.
+## Je kunt lopen op het perron, de loopbrug, het bordes en de trap. Op de trap ga je steeds hoger.
+const STATION_VLAKKEN := [
+	[-140.0, 140.0, 15.0, 49.0],   # perron
+	[48.0, 72.0, 45.0, 105.0],     # loopbrug over de weg
+	[47.0, 73.0, 79.0, 105.0],     # bordes bovenaan de trap
+	[70.0, 172.0, 79.0, 105.0],    # trap (a 72 = boven, 165 = beneden)
+]
+
+
+func _station_ab(st: Dictionary, p: Vector2) -> Vector2:
+	var d: Vector2 = p - st.p
+	return Vector2(d.dot(st.langs), d.dot(st.r))
+
+
+func _op_station(st: Dictionary, p: Vector2) -> bool:
+	var ab := _station_ab(st, p)
+	for v in STATION_VLAKKEN:
+		if ab.x >= v[0] and ab.x <= v[1] and ab.y >= v[2] and ab.y <= v[3]:
+			return true
+	return false
+
+
+## Hoe hoog ben je op het station (0 = op de grond, PERRON_H = boven)?
+func station_hoogte() -> float:
+	if perron < 0:
+		return 0.0
+	var ab := _station_ab(stations[perron], pos)
+	if ab.x > 72 and ab.y > 75:
+		return clampf(PERRON_H * (1.0 - (ab.x - 72.0) / 93.0), 0, PERRON_H)
+	return PERRON_H
+
+
+## Sta je in het roze rondje op het perron? Alleen daar stap je in.
+func bij_instap(i: int) -> bool:
+	return perron == i and pos.distance_to(stations[i].c) < 40
+
+
+## Vanaf de stoep de trap op lopen (bij elk station, ook zonder kaartje).
+func _check_trap() -> void:
+	for i in stations.size():
+		var st: Dictionary = stations[i]
+		var ab := _station_ab(st, pos)
+		if ab.x > 150 and ab.x < 176 and ab.y > 79 and ab.y < 105 and snelheid.dot(st.langs) < -0.2:
+			perron = i
 			return
-	melding.emit("Kaartje gekocht! Wacht op het perron tot de trein stopt.")
+
+
+## Lopen op het station: perron, loopbrug en trap. Van de trap af lopen = weer op de stoep.
+func _perron_lopen() -> void:
+	var st: Dictionary = stations[perron]
+	var m := Vector2(in_stuur, (1.0 if in_rem else 0.0) - (1.0 if in_gas else 0.0))
+	if besturing_3d:
+		hoek += in_stuur * 0.07
+		m = Vector2.from_angle(hoek) * ((1.0 if in_gas else 0.0) - (0.6 if in_rem else 0.0))
+	elif m.length() > 0:
+		m = m.normalized()
+		hoek = m.angle()
+	var rennen := in_turbo and turbo > 0.02
+	snelheid = m * (3.0 if rennen else 1.9)
+	if m.length() > 0:
+		loop_fase += snelheid.length() * (1.5 if rennen else 1.0)
+	var nieuw := pos + snelheid
+	# Onderaan van de trap af gelopen? Dan sta je weer op de stoep.
+	var ab := _station_ab(st, nieuw)
+	if ab.x > 172 and ab.y > 79 and ab.y < 105:
+		perron = -1
+		pos = nieuw
+		return
+	if _op_station(st, nieuw):
+		pos = nieuw
+	elif _op_station(st, Vector2(nieuw.x, pos.y)):
+		pos.x = nieuw.x
+	elif _op_station(st, Vector2(pos.x, nieuw.y)):
+		pos.y = nieuw.y
 
 
 # ------------------------------------------------------------------ bewakers op de basis

@@ -529,4 +529,5 @@ func _teken_thuis_plekken(tijd: float) -> void:
 	_stippelcirkel(Spel.GARAGE, 24 + sin(tijd) * 3, Color("#5df2ff"), "garage")
 	_stippelcirkel(Spel.THUIS, 20 + sin(tijd) * 3, Color("#7dff8a"), "deur")
 	for st in spel.stations:
-		_stippelcirkel(st.pos, 22 + sin(tijd * 3.3) * 3, Color("#ff5dd2"), "trein")
+		_stippelcirkel(st.pos, 22 + sin(tijd * 3.3) * 3, Color("#ff5dd2"), "loket")
+		_stippelcirkel(st.c, 22 + sin(tijd * 3.3) * 3, Color("#ff5dd2"), "instappen", 11)

@@ -451,8 +451,8 @@ func _bouw_rc() -> void:
 func _bouw_station() -> void:
 	var st: Dictionary = spel.stations[spel.station_nu]
 	_rand(Color("#ff5dd2"), 440)
-	_titel("Station " + st.n, Color("#ff5dd2"))
-	_tekst("Waar wil je heen? Een kaartje kost €%d. Je hebt €%d." % [Spel.KAARTJE, spel.geld])
+	_titel("Loket station " + st.n, Color("#ff5dd2"))
+	_tekst("Waar wil je heen? Een kaartje kost €%d. Je hebt €%d. Daarna de trap op naar het perron!" % [Spel.KAARTJE, spel.geld])
 	for j in spel.stations.size():
 		if j != spel.station_nu:
 			_knop("Naar " + spel.stations[j].n, func():

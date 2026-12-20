@@ -536,6 +536,8 @@ func _werk_speler_bij() -> void:
 			_poppetje.position.y = spel.parachute * 160 * S
 		elif spel.op_dak:
 			_poppetje.position.y = 120 * S
+		elif spel.perron >= 0:
+			_poppetje.position.y = spel.station_hoogte() * S
 		elif spel.klimt:
 			_poppetje.position.y = spel.klim * 42 * S  # omhoog langs het hek (de bovenste leuning zit op 40)
 		return
@@ -595,6 +597,15 @@ func _volg_camera(delta: float) -> void:
 		alt = spel.parachute * 160
 	elif spel.te_voet and spel.op_dak:
 		alt = 120
+	elif spel.te_voet and spel.perron >= 0:
+		alt = spel.station_hoogte()
+	var in_trein: bool = spel.trein_rit != null and spel.trein_rit.fase == "rit"
+	if in_trein:
+		# In de trein: de camera hangt boven de trein en kijkt in de rijrichting
+		var sp: Dictionary = spel.spoor_punt(spel.trein_rit.tr.s)
+		p = sp.p
+		a = Vector2(sp.n.y, -sp.n.x).angle()
+		alt = 46
 	if _cam_nieuw:
 		_cam_hoek = a
 	var lucht := not spel.te_voet and Spel.is_lucht(spel.soort)
@@ -604,6 +615,9 @@ func _volg_camera(delta: float) -> void:
 	cam_hoek = _cam_hoek
 	var afstand := 90.0 if spel.te_voet else (200.0 if lucht else 130.0)
 	var hoogte := 55.0 if spel.te_voet else (100.0 if lucht else 70.0)
+	if in_trein:
+		afstand = 45.0   # vlak achter de trein
+		hoogte = 34.0
 	var doel := Vector3(
 		(p.x - cos(_cam_hoek) * afstand) * S,
 		(alt + hoogte) * S,
@@ -613,7 +627,10 @@ func _volg_camera(delta: float) -> void:
 		_cam_nieuw = false
 	else:
 		camera.position = camera.position.lerp(doel, 1.0 - pow(0.8, delta * 60))
-	camera.look_at(naar_3d(p, alt + 12))
+	if in_trein:
+		camera.look_at(naar_3d(p + Vector2.from_angle(_cam_hoek) * 300, alt + 14))  # ver vooruit kijken
+	else:
+		camera.look_at(naar_3d(p, alt + 12))
 	_boom_mat.set_shader_parameter("speler", naar_3d(p, alt + 12))
 	_koplamp.position = naar_3d(p + Vector2.from_angle(a) * 60, alt + 40)
 	# In een auto schijnt de koplamp vooruit en een beetje omlaag
@@ -2309,6 +2326,7 @@ func _maak_schijven() -> void:
 			plekken.append([g.pos, "#9ca3af"])
 	for st in spel.stations:
 		plekken.append([st.pos, "#ff5dd2"])
+		plekken.append([st.c, "#ff5dd2", Spel.PERRON_H + 1])   # instappen: het roze rondje op het perron
 	if Spel.thuisland():
 		for hp in Spel.INBRAAK_HUIZEN:
 			plekken.append([hp, "#e8412c"])
@@ -2330,10 +2348,10 @@ func _maak_schijven() -> void:
 		mi.mesh = schijf
 		mi.material_override = materialen[pl[1]]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.position = naar_3d(pl[0], 1.5)
+		mi.position = naar_3d(pl[0], pl[2] if pl.size() > 2 else 1.5)
 		add_child(mi)
 	for st in spel.stations:
-		_bord("STATION " + str(st.n).to_upper(), Color("#1f3f8f"), Vector3(st.pos.x, 80, st.pos.y))
+		_bord("STATION " + str(st.n).to_upper(), Color("#1f3f8f"), Vector3(st.c.x, 90, st.c.y))
 
 
 ## Het Turbo Circuit tekenen we in de grondtextuur (net als het origineel).
@@ -2376,3 +2394,43 @@ func _maak_spoor(st: SurfaceTool) -> void:
 		var c: Vector2 = s.p + s.r * 32
 		var langs: bool = s.r.x == 0
 		_doos(st, Vector3(5 * T if langs else 40.0, 4, 40.0 if langs else 5 * T), Color("#c8b89a"), Vector3(c.x, H, c.y))
+		_maak_station_trap(st, s, H)
+
+
+## Loopbrug van het perron over de weg, een trap langs de stoep naar beneden en een loket.
+func _maak_station_trap(st: SurfaceTool, s: Dictionary, H: float) -> void:
+	var r: Vector2 = s.r
+	var l: Vector2 = s.langs
+	var dik := func(v: Vector2, a: float, b: float) -> Vector3:  # maat in x/z: a langs l, b langs r
+		var d := (l * a + r * b).abs()
+		return Vector3(d.x, 0, d.y)
+	# Loopbrug: van de rand van het perron (r*50) tot boven de stoep (r*96)
+	var bm: Vector2 = s.p + r * 73 + l * 60
+	var bmaat: Vector3 = dik.call(bm, 24, 46)
+	_doos(st, Vector3(bmaat.x, 4, bmaat.z), Color("#9ca3af"), Vector3(bm.x, H, bm.y))
+	for kant in [-1.0, 1.0]:  # leuningen
+		var lp: Vector2 = bm + l * 12 * kant
+		var lm: Vector3 = dik.call(lp, 1.5, 46)
+		_doos(st, Vector3(lm.x, 10, lm.z), Color("#e5e7eb"), Vector3(lp.x, H + 7, lp.y))
+	# Trap: 12 treden van boven (bij de loopbrug) naar beneden (langs het spoor)
+	var n := 12
+	for k in n:
+		var t := float(k) / n
+		var tp: Vector2 = s.p + r * 92 + l * lerpf(72, 165, t)
+		var h := H * (1.0 - t)
+		var tm: Vector3 = dik.call(tp, 93.0 / n + 1, 26)
+		_doos(st, Vector3(tm.x, h + 2, tm.z), Color("#9ca3af") if k % 2 else Color("#b8bec6"), Vector3(tp.x, (h + 2) / 2, tp.y))
+	var top: Vector2 = s.p + r * 92 + l * 60      # bordes bovenaan de trap
+	var om: Vector3 = dik.call(top, 26, 26)
+	_doos(st, Vector3(om.x, 4, om.z), Color("#9ca3af"), Vector3(top.x, H, top.y))
+	_doos(st, Vector3(6, H, 6), Color("#6b7280"), Vector3(top.x, H / 2, top.y))
+	# Loket: een hokje tegen de gebouwen met een raampje en een bord
+	var lk: Vector2 = s.loket
+	var km: Vector3 = dik.call(lk, 50, 30)
+	_doos(st, Vector3(km.x, 34, km.z), Color("#1f3f8f"), Vector3(lk.x, 17, lk.y))
+	var raam: Vector2 = lk - r * 15
+	var rm: Vector3 = dik.call(raam, 30, 1.5)
+	_doos(st, Vector3(rm.x, 12, rm.z), Color("#9fd8ff"), Vector3(raam.x, 22, raam.y))
+	var bank: Vector3 = dik.call(raam, 34, 6)
+	_doos(st, Vector3(bank.x, 3, bank.z), Color("#e5e7eb"), Vector3(raam.x - r.x * 3, 14, raam.y - r.y * 3))
+	_bord("KAARTJES", Color("#ffd23f"), Vector3(lk.x, 52, lk.y))

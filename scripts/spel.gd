@@ -75,11 +75,15 @@ func _physics_process(_delta: float) -> void:
 			snelheid = Vector2.ZERO
 		elif rc != null:
 			_rc_tik()
+		elif perron >= 0:
+			_perron_lopen()
 		elif parachute >= 0 or op_dak:
 			_lucht_lopen()
 		else:
 			_loop()
 			_check_deuren()
+			if thuisland():
+				_check_trap()
 	elif soort == "vliegtuig":
 		_vliegtuig_tik()
 	elif soort == "heli":
@@ -318,6 +322,14 @@ func _check_deuren() -> void:
 func _werk_hint_bij() -> void:
 	hint = ""
 	if te_voet:
+		if perron >= 0:
+			if trein_rit == null or trein_rit.van != perron:
+				hint = "Koop een kaartje bij het loket om met de trein te gaan" if station_hoogte() >= PERRON_H else ""
+			elif bij_instap(perron):
+				hint = "Wacht hier op de trein naar %s" % stations[trein_rit.naar].n
+			else:
+				hint = "Ga in het roze rondje op het perron staan"
+			return
 		if op_dak:
 			hint = "Op het dak · E: brandtrap"
 			return

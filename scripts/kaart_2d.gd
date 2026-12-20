@@ -757,11 +757,36 @@ func _teken_perrons(ci: CanvasItem) -> void:
 		var hh := float(L) if st.r.x != 0 else 24.0
 		ci.draw_rect(Rect2(c - Vector2(w, hh) / 2 + Vector2(8, 10), Vector2(w, hh)), Color(0, 0, 0, 0.25))
 		ci.draw_rect(Rect2(c - Vector2(w, hh) / 2, Vector2(w, hh)), Color("#c8b89a"))
-		var bord: Vector2 = st.pos + st.r * 34
+		_teken_station_trap(ci, st)
+		var bord: Vector2 = st.p + st.r * 118
 		var t := "STATION " + str(st.n).to_upper()
 		var tw := ThemeDB.fallback_font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 16
 		ci.draw_rect(Rect2(bord - Vector2(tw / 2, 11), Vector2(tw, 22)), Color("#1f3f8f"))
 		_tekst(ci, bord + Vector2(-tw / 2, 6), tw, t, 15)
+
+
+## Loopbrug, trap en loket bij een station (van bovenaf gezien).
+func _teken_station_trap(ci: CanvasItem, st: Dictionary) -> void:
+	var r: Vector2 = st.r
+	var l: Vector2 = st.langs
+	var rechthoek := func(m: Vector2, a: float, b: float) -> Rect2:  # a langs l, b langs r
+		var d := (l * a + r * b).abs()
+		return Rect2(m - d / 2, d)
+	var brug: Rect2 = rechthoek.call(st.p + r * 73 + l * 60, 24, 46)
+	ci.draw_rect(brug, Color("#9ca3af"))
+	ci.draw_rect(brug, Color("#e5e7eb"), false, 2)
+	ci.draw_rect(rechthoek.call(st.p + r * 92 + l * 60, 26, 26), Color("#9ca3af"))
+	for k in 12:  # treden: steeds donkerder naar beneden
+		var t := k / 12.0
+		var tr: Rect2 = rechthoek.call(st.p + r * 92 + l * lerpf(72, 165, t), 8.5, 26)
+		ci.draw_rect(tr, Color("#c7ccd3").darkened(t * 0.35))
+		ci.draw_rect(tr, Color("#6b7280"), false, 1)
+	_tekst(ci, st.trap + r * -22 + Vector2(-30, 5), 60, "TRAP", 11, Color("#1d0f05"))
+	var loket: Rect2 = rechthoek.call(st.loket, 50, 30)
+	ci.draw_rect(Rect2(loket.position + Vector2(5, 6), loket.size), Color(0, 0, 0, 0.25))
+	ci.draw_rect(loket, Color("#1f3f8f"))
+	ci.draw_rect(rechthoek.call(st.loket - r * 13, 30, 4), Color("#9fd8ff"))
+	_tekst(ci, st.loket + Vector2(-40, 5), 80, "KAARTJES", 11, Color("#ffd23f"))
 
 
 func _teken_wegstrepen(ci: CanvasItem, x: int, y: int) -> void:
