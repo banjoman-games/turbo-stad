@@ -166,6 +166,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			wissel_auto()
 	elif kamer != "":
+		if event.is_action_pressed("beroven") and OVERVAL_WINKELS.has(kamer):
+			overval_winkel()
 		return
 	elif event.is_action_pressed("gadget"):
 		gebruik_gadget()

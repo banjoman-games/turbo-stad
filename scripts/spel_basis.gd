@@ -1031,7 +1031,11 @@ func _ped_botsingen() -> void:
 			p.y += duw.y
 		zweef(Vector2(p.x, p.y), tekst)
 		_raak_teller += 1
-		voeg_ster_toe()
+		# Pas bij elke tweede aangereden persoon komt er een ster bij
+		if _raak_teller % 2 == 0:
+			voeg_ster_toe()
+		elif gezocht == 0:
+			melding.emit("Pas op! Nog één keer en de politie komt.")
 
 
 ## Laat een tekst even boven een plek zweven.
@@ -1143,11 +1147,11 @@ func _zoek_pad(van: Vector2, naar: Vector2) -> Array[Vector2i]:
 
 func voeg_ster_toe(n := 1) -> void:
 	var was := gezocht
-	gezocht = mini(6 if _raak_teller >= 10 else 5, gezocht + n)
+	gezocht = mini(6 if _raak_teller >= 12 else 5, gezocht + n)
 	kalm = 0
 	if gezocht > was:
 		if gezocht == 6:
-			melding.emit("ZES STERREN! Je hebt 10 mensen aangereden...")
+			melding.emit("ZES STERREN! Je hebt %d mensen aangereden..." % _raak_teller)
 		else:
 			melding.emit("Politie! Wegwezen!" if gezocht == 1 else "Meer politie!")
 

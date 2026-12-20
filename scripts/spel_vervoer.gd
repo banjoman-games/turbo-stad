@@ -1115,8 +1115,34 @@ func race_bezig() -> bool:
 
 
 ## R: iemand beroven.
+## Winkels die je kunt overvallen (R binnen): [naam, minste buit, meeste buit]
+const OVERVAL_WINKELS := {"shop": ["de Winkel", 150, 300], "fastfood": ["Turbo Burger", 60, 140], "rcshop": ["RC-vliegshop Ruud", 100, 220]}
+var overvallen := {}   ## winkel -> dag waarop je hem hebt overvallen (één keer per dag)
+
+
+## Een winkel overvallen: de kassa leeg, en meteen een ster achter je aan.
+func overval_winkel() -> void:
+	var w: Array = OVERVAL_WINKELS[kamer]
+	if overvallen.get(kamer, -1) == dag():
+		zeg("De kassa van %s is nog leeg van je vorige overval. Kom morgen terug!" % w[0])
+		return
+	overvallen[kamer] = dag()
+	var buit_ := roundi(randi_range(w[1], w[2]) * (1 + 0.2 * fit.str))
+	geld += buit_
+	zeg(["\"Handen omhoog! De kassa leeg!\" Je pakt €%d. Het alarm gaat af!",
+		"De verkoper geeft je €%d en drukt stiekem op de alarmknop...",
+		"Je graait €%d uit de kassa. RIIING! Het alarm!"].pick_random() % buit_)
+	melding.emit("Overval! +€%d" % buit_)
+	if missie != null and missie.has("robs"):
+		missie.robs += 1
+	voeg_ster_toe()
+
+
 func beroof() -> void:
 	if trein_rit != null:
+		return
+	if OVERVAL_WINKELS.has(kamer):
+		overval_winkel()
 		return
 	if not te_voet or kamer != "":
 		melding.emit("Stap eerst uit om te beroven")
