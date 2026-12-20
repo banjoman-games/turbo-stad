@@ -20,6 +20,9 @@ func _ready() -> void:
 	knop_2d.pressed.connect(func(): spelen.emit(false, knop_verkennen.button_pressed, vak))
 	knop_3d.pressed.connect(func(): spelen.emit(true, knop_verkennen.button_pressed, vak))
 	knop_verhaal.toggled.connect(func(_aan): _werk_uitleg_bij())
+	%BesturingKnop.toggled.connect(func(aan: bool):
+		%Besturing.visible = aan
+		%BesturingKnop.text = "Besturing verbergen" if aan else "Besturing bekijken")
 	_werk_uitleg_bij()
 	_bouw_vakken()
 	knop_2d.grab_focus()

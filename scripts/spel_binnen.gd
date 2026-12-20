@@ -111,9 +111,11 @@ func ga_naar_buiten() -> void:
 		khoek = PI / 2
 		return
 	if k == "cabine":
-		# Uit het vliegtuig (voor het vertrek): terug naar de gate
+		# Uit het vliegtuig (voor het vertrek): terug de slurf in
 		ga_binnen("terminal")
-		kpos = Vector2(560, 110)
+		vd = 2
+		kpos = Vector2(560, 210)
+		khoek = PI
 		return
 	if k == "terminal":
 		controle = 0  # wie de terminal uitloopt, moet straks opnieuw door de controle
@@ -256,6 +258,8 @@ func _kamer_tik() -> void:
 		m = m.normalized()
 		khoek = m.angle()
 		kloop += sp
+	if kamer == "terminal" and vd == 1 and LOOPBAND.has_point(kpos):
+		m.x += 1.2   # de loopband neemt je mee naar rechts
 	if kamer_vrij(kpos.x + m.x * sp, kpos.y):
 		kpos.x += m.x * sp
 	if kamer_vrij(kpos.x, kpos.y + m.y * sp):
@@ -799,14 +803,15 @@ func _maak_kamers() -> void:
 						zeg("Je paspoort heeft al een stempel. Ga naar de gate.")
 					else:
 						controle = 2
-						zeg("*STEMPEL* Goede reis naar %s! Ga naar gate 1." % Stad.LANDEN[ticket].naam)},
-				{"p": Vector2(595, 96), "t": "Gate 1: instappen", "f": func():
+						zeg("*STEMPEL* Goede reis naar %s! Je vlucht vertrekt bij gate %d." % [Stad.LANDEN[ticket].naam, mijn_gate()])},
+				{"p": Vector2(587, 96), "t": "Naar de gates", "f": func():
 					if controle < 2:
 						zeg("Laat eerst je paspoort zien bij de paspoortcontrole.")
 					else:
-						_maak_cabine()
-						ga_binnen("cabine")
-						zeg("Welkom aan boord van Turbo Air! Zoek stoel %s en ga zitten." % stoel)},
+						vd = 1
+						kpos = Vector2(70, 360)
+						khoek = 0.0
+						zeg("Volg de gang naar gate %d. Neem de loopband, dan gaat het sneller!" % mijn_gate())},
 				{"p": Vector2(115, 110), "t": "Taxfree: snoep kopen (€5)", "f": func():
 					if geld < 5:
 						zeg("Je hebt niet genoeg geld.")
@@ -815,6 +820,28 @@ func _maak_kamers() -> void:
 						eten = minf(100, eten + 15)
 						zeg("Mmm, een zak drop! (-€5)")}]},
 	]}
+
+	# Verdieping 1: de lange gang met de gates. Een tussenmuur zorgt dat je eerst helemaal naar
+	# rechts loopt (over de loopband) en dan bovenlangs terug langs gate 3, 2 en 1.
+	kamers.terminal.floors.append({"naam": "Gates", "vast": [_r(26, 196, 484, 10),
+			_r(GATE_X[0] - 40, 34, 80, 26), _r(GATE_X[1] - 40, 34, 80, 26), _r(GATE_X[2] - 40, 34, 80, 26),
+			_r(70, 130, 120, 16), _r(270, 130, 120, 16), _r(470, 130, 100, 16)],
+		"plekken": [
+			{"p": Vector2(60, 300), "t": "Terug naar de hal", "f": func():
+				vd = 0
+				kpos = Vector2(587, 110)},
+			_gate_plek(0), _gate_plek(1), _gate_plek(2)]})
+	# Verdieping 2: de slurf, een lange loopbrug naar de deur van het vliegtuig
+	kamers.terminal.floors.append({"naam": func(): return "Loopbrug naar het vliegtuig (gate %d)" % mijn_gate(),
+		"vast": [_r(26, 150, RW - 52, 10), _r(26, 262, RW - 52, 10)],
+		"plekken": [
+			{"p": Vector2(56, 210), "t": "Terug naar de gate", "f": func():
+				vd = 1
+				kpos = Vector2(GATE_X[mijn_gate() - 1], 92)},
+			{"p": Vector2(592, 210), "t": "Instappen", "f": func():
+				_maak_cabine()
+				ga_binnen("cabine")
+				zeg("Welkom aan boord van Turbo Air! Zoek stoel %s en ga zitten." % stoel)}]})
 
 	kamers.cabine = {"stijl": "tile", "muur": "#cbd5e1", "geen_trap": true, "floors": [
 		{"naam": func(): return "Turbo Air · vlucht naar " + Stad.LANDEN[maxi(ticket, 0)].naam,
@@ -840,6 +867,28 @@ func _vlucht_tik() -> void:
 		vlucht_t = -1
 		raam_kijken = false
 		call("reis_naar", naar)
+
+
+const GATE_X := [120.0, 320.0, 520.0]   ## gate 1, 2 en 3 in de gang (verdieping 1 van de terminal)
+const LOOPBAND := Rect2(110, 290, 400, 44)  ## loopband in de gang: daarop ga je vanzelf sneller naar rechts
+
+
+## Bij welke gate vertrekt jouw vlucht? Gate 1 = Turbo Stad, 2 = Megastad, 3 = Palmeiland.
+func mijn_gate() -> int:
+	return maxi(ticket, 0) + 1
+
+
+func _gate_plek(g: int) -> Dictionary:
+	return {"p": Vector2(GATE_X[g], 82),
+		"t": func(): return "Gate %d: instappen" % (g + 1) if g + 1 == mijn_gate() else "Gate %d: naar %s" % [g + 1, Stad.LANDEN[g].naam],
+		"f": func():
+			if g + 1 != mijn_gate():
+				zeg("Dit is niet jouw gate! Jouw vlucht naar %s vertrekt bij gate %d." % [Stad.LANDEN[maxi(ticket, 0)].naam, mijn_gate()])
+			else:
+				vd = 2
+				kpos = Vector2(80, 210)
+				khoek = 0.0
+				zeg("Instapkaart gescand: biep! Loop door de slurf naar het vliegtuig.")}
 
 
 func stoel_rect(code: String) -> Rect2:

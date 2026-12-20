@@ -23,7 +23,8 @@
 - Reizen: terminal-ingang `Spel.TERMINAL` → kamer `terminal` (ticketbalie → paneel `tickets` → `koop_ticket`, beveiliging `controle` 1, paspoort `controle` 2, poortje `TERMINAL_POORTJE`, gate) → kamer `cabine` (stoel `STOEL`, `_vlucht_tik`) → `reis_naar(n)`: opslaan (met `land`), signaal `reizen`, main laadt de scene opnieuw via `static var _direct` en start meteen; `Spel.aankomst` zet je buiten bij de terminal. main `_start` herlaadt ook als een opslagvak in een ander land staat.
 - Cabine: stoelen 3-4-3 (`STOEL_LETTERS`, `STOEL_X`, `STOEL_RIJEN`, `stoel_rect`), je kiest je stoel in paneel `tickets` (`_bouw_stoelkeuze`, `bezet`), `_maak_cabine()` maakt de andere stoelen vast. Raamstoel (A/K): E tijdens de vlucht = `raam_kijken`, binnen_2d `_teken_raam` (2D en 3D).
 - In het buitenland: Villa Bram op Palmeiland (`Stad.VILLA_LAND/VILLA_BLOK`, extra-soort "villa"), huis van Ronnie in Megastad (`RHUIS_LAND/RHUIS_BLOK`, soort "rhuis"); in Turbo Stad zijn die blokken gewone gebouwen. Garages hebben een `land`. Klussenbord `Spel.LAND_BORD` → paneel `landmissie` → `LAND_MIS[land]` (gemaakt met `_punten_klus`, herhaalbaar, `M.land` = geen verhaalmissie).
-- Passagiersvliegtuig: vliegtuig met kleur `Stad.JUMBO_KLEUR` op `Stad.JUMBO_PLEK` (te stelen, log en traag), loopbrug `Stad.SLURF`. Je kunt er niet mee naar een ander land vliegen.
+- Passagiersvliegtuigen: kleur `Stad.JUMBO_KLEUR`, drie stuks bij de gates (`Stad.GATE_Y`, `jumbo_plek(g)`, loopbruggen `slurf(g)`), te stelen (log en traag).
+- Terminal binnen: verdieping 0 = hal (tickets, controles, "Naar de gates"), 1 = gang met loopband (`LOOPBAND`) en gates (`GATE_X`, `_gate_plek`, `mijn_gate()` = ticket + 1), 2 = slurf naar de deur van het vliegtuig → cabine. Je kunt er niet mee naar een ander land vliegen.
 - Oude stad: het kleine vliegveld is nu `Stad.PARKEERPLAATS` (blokken "parkeer"/"parkeer2", vakken `Spel.parkeervakken()`, te stelen auto's met `steel`). Hangar, heliwinkel en heliplatforms staan op de luchthaven; de luchthaven heeft een inrit `Stad.LH_POORT`.
 - Deuren: `spel.deuren()` (muur gezocht vanaf de deurplek) → 2D `_teken_deur`, 3D `_maak_deuren` (lampje met `AUTOLAMP_SHADER`), nacht_2d gloed. Vensters (paneel) worden zo hoog als hun inhoud (`_pas_hoogte_aan`).
 - Hekken: tegel `Stad.HEK` rond beide vliegvelden. `is_vast` (auto's, politie, vliegtuigen) houdt je tegen; te voet gebruikt `_vrij_te_voet` en klim je er langzaam overheen (`spel.klimt`). Voetgangers lopen er niet op (loop-kaart).
@@ -55,7 +56,8 @@
 - `scripts/muziek.gd`: muziek en radio worden in code gesynthetiseerd (AudioStreamWAV), plus toeters.
 - `scripts/geluiden.gd`: geluidseffecten, ook gesynthetiseerd (in een WorkerThreadPool-taak). Doorlopend (motor met schakelen via `pitch_scale`, banden, sirene, rotor) en eenmalig (`speel(naam)`: bots, krak, boem, woesj, munt, pakket). Leest uit `Spel`; alleen munt/pakket komen via het signaal `geluid` (main stuurt `toeter_*` naar muziek, de rest naar geluiden).
 - `scripts/hud.gd` + `hud_overlay.gd`: HUD; de overlay tekent de vermoeidheidsrand, knipperen en in 3D de pijl naar het doel.
-- `scripts/minikaart.gd`, `sterren.gd`: Controls in de HUD die zelf tekenen. Klik op de minikaart = grote kaart.
+- `scripts/minikaart.gd`, `sterren.gd`: Controls in de HUD die zelf tekenen. De minikaart staat linksonder (het gadgetvak erboven); klik erop of druk K voor de grote kaart. De 3D-doelpijl (`hud_overlay`): hoek = richting naar het doel − `cam_hoek` (pijl omhoog = vooruit).
+- Geen toetsteksten in de HUD: de besturing staat in het menu achter de knop "Besturing bekijken".
 - `scripts/menu.gd`: startmenu met 3 opslagvakken (wissen met "Zeker?").
 - `scenes/main.tscn` (hoofdscène), `hud.tscn`, `menu.tscn`. Paneel, binnen_2d, nacht_2d en muziek maakt main.gd in code aan. Toetsen staan in de Input Map (project.godot).
 - Te voet: in 2D loop je in 8 richtingen, in 3D stuur je als een auto (`Spel.besturing_3d`).

@@ -770,9 +770,78 @@ func _vloer_terminal_0() -> void:
 	box(220, 60, 110, 20, "#8a5a3a")
 	for k in 4:
 		R(224 + k * 27, 62, 22, 16, "#a0703f")
-	# Gate 1
-	box(560, 30, 54, 30, "#2f80ed"); label("GATE 1", 587, 49, "#ffffff", 11)
+	# Doorgang naar de gates
+	box(560, 30, 54, 30, "#2f80ed"); label("GATES →", 587, 49, "#ffffff", 11)
 	R(614 - 40, 60, 40, 6, "#9ca3af")
+
+
+## De gang met de gates: onderlangs een loopband naar rechts, bovenlangs de gates met
+## wachtstoeltjes. Jouw gate knippert groen.
+func _vloer_terminal_1() -> void:
+	var RW := Spel.RW
+	var t := Time.get_ticks_msec() / 1000.0
+	# Grote ramen met vliegtuigen erachter
+	R(26, 0, RW - 52, 26, "#9fd8ff")
+	for g in 3:
+		var gx: float = Spel.GATE_X[g]
+		E(gx + 10, 12, 60, 7, "#eef2f7"); R(gx - 6, 6, 8, 10, "#e8412c")
+	for x in range(60, int(RW) - 40, 80):
+		R(x, 0, 4, 26, "#6b7280")
+	# Tussenmuur
+	R(26, 196, 484, 10, "#4b5563")
+	# Loopband
+	var lb := Spel.LOOPBAND
+	box(lb.position.x, lb.position.y, lb.size.x, lb.size.y, "#374151")
+	for k in 26:
+		var x := lb.position.x + fposmod(k * 16 + t * 60, lb.size.x)
+		R(x, lb.position.y + 6, 3, lb.size.y - 12, "#6b7280")
+	for k in 4:
+		label("→", lb.position.x + 50 + k * 100, lb.get_center().y + 5, "#ffd23f", 20)
+	label("LOOPBAND", lb.get_center().x, lb.end.y + 16, "#1d0f05", 12)
+	# Bordjes langs de gang
+	box(530, 230, 80, 26, "#111827"); label("GATES 1-3 ↑", 570, 247, "#ffd23f", 11)
+	# De gates
+	for g in 3:
+		var gx: float = Spel.GATE_X[g]
+		var mijn: bool = g + 1 == spel.mijn_gate()
+		var kleur := "#27ae60" if mijn and fmod(t, 1.0) < 0.6 else "#2f80ed"
+		box(gx - 40, 34, 80, 26, kleur)
+		label("GATE %d" % (g + 1), gx, 47, "#ffffff", 12)
+		label(Stad.LANDEN[g].naam, gx, 58, "#ffd23f", 9)
+	for b in [Rect2(70, 130, 120, 16), Rect2(270, 130, 120, 16), Rect2(470, 130, 100, 16)]:
+		box(b.position.x, b.position.y, b.size.x, b.size.y, "#1f3f8f")
+		for x in range(int(b.position.x) + 4, int(b.end.x) - 14, 20):
+			R(x, b.position.y + 3, 16, 10, "#2f80ed")
+
+
+## De slurf: een lange loopbrug met ramen, en aan het eind de deur van het vliegtuig.
+func _vloer_terminal_2() -> void:
+	var RW := Spel.RW
+	var RH := Spel.RH
+	var t := Time.get_ticks_msec() / 1000.0
+	# Buiten: het platform met gele lijnen
+	R(0, 0, RW, RH, "#5b6470")
+	for x in range(0, int(RW), 60):
+		R(x, 100, 30, 4, "#ffd23f")
+		R(x + 30, 320, 30, 4, "#ffd23f")
+	# Bagagekarretje dat voorbij rijdt
+	var kx := fposmod(t * 40, RW + 100) - 60
+	box(kx, 340, 40, 22, "#e8412c"); box(kx + 44, 344, 30, 16, "#9ca3af"); box(kx + 78, 344, 30, 16, "#9ca3af")
+	# De neus van het vliegtuig rechts
+	E(RW - 10, 210, 90, 150, "#eef2f7")
+	R(RW - 40, 130, 6, 160, "#2f80ed")
+	# De slurf zelf: wanden met ramen, geribbelde vloer
+	R(0, 150, RW - 60, 122, "#c9d2dc")
+	R(26, 160, RW - 86, 102, "#e5e7eb")
+	for x in range(40, int(RW) - 80, 36):
+		R(x, 160, 2, 102, "#d1d5db")
+	for x in range(50, int(RW) - 90, 70):
+		R(x, 150, 40, 10, "#9fd8ff")
+		R(x, 262, 40, 10, "#9fd8ff")
+	# Deur van het vliegtuig
+	box(RW - 60, 176, 34, 68, "#d1d5db"); R(RW - 56, 180, 26, 60, "#1f2937")
+	label("INSTAPPEN", RW - 43, 168, "#1d0f05", 10)
+	label("TURBO AIR · GATE %d" % spel.mijn_gate(), RW / 2 - 30, 140, "#ffffff", 14)
 
 
 ## De cabine van het vliegtuig: 3-4-3 stoelen, twee gangpaden, raampjes langs de kant.

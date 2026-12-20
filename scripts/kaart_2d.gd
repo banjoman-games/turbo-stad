@@ -557,13 +557,15 @@ func _teken_boom(ci: CanvasItem, p: Vector2, r: float, kleur: Color) -> void:
 func _teken_extra(ci: CanvasItem) -> void:
 	if Spel.thuisland():
 		_teken_parkeerplaats(ci)
-	# Loopbrug (slurf) van de terminal naar het passagiersvliegtuig
-	var sl := Stad.SLURF
-	ci.draw_rect(Rect2(sl.position + Vector2(6, 8), sl.size), Color(0, 0, 0, 0.25))
-	ci.draw_rect(sl, Color("#c9d2dc"))
-	ci.draw_rect(sl, Color("#6b7280"), false, 2)
-	for x in range(int(sl.position.x) + 12, int(sl.end.x) - 6, 16):
-		ci.draw_line(Vector2(x, sl.position.y + 2), Vector2(x, sl.end.y - 2), Color("#9aa3ad"), 1)
+	# Loopbruggen (slurven) van de terminal naar de passagiersvliegtuigen, met het gatenummer
+	for gate in Stad.GATE_Y.size():
+		var sl := Stad.slurf(gate)
+		ci.draw_rect(Rect2(sl.position + Vector2(6, 8), sl.size), Color(0, 0, 0, 0.25))
+		ci.draw_rect(sl, Color("#c9d2dc"))
+		ci.draw_rect(sl, Color("#6b7280"), false, 2)
+		for x in range(int(sl.position.x) + 12, int(sl.end.x) - 6, 16):
+			ci.draw_line(Vector2(x, sl.position.y + 2), Vector2(x, sl.end.y - 2), Color("#9aa3ad"), 1)
+		_tekst(ci, Vector2(sl.position.x, sl.position.y - 6), 60, "GATE %d" % (gate + 1), 14, Color("#ffd23f"))
 	for d in spel.deuren():
 		_teken_deur(ci, d)
 	# Inrit van de luchthaven: twee paaltjes en een gele streep

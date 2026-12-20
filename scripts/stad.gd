@@ -39,8 +39,17 @@ const FASTFOOD_BLOK := Vector2i(-1, -1)      ## Turbo Burger zit nu in het winke
 const JET_KLEUR := Color("#5b6573")
 ## Net zo: een vliegtuig met deze kleur is het grote passagiersvliegtuig van Turbo Air.
 const JUMBO_KLEUR := Color("#eef2f7")
-const JUMBO_PLEK := Vector2(115.5 * T, 21 * T)   ## daar staat het passagiersvliegtuig (neus naar het noorden)
-const SLURF := Rect2(111 * T - 8, 19.66 * T - 9, 4.5 * T - 6, 18)  ## loopbrug van de terminal naar de deur van het vliegtuig
+## Drie gates langs de terminal (y in tegels). Bij elke gate staat een passagiersvliegtuig (neus naar het noorden)
+## met een loopbrug (slurf) van de terminal naar de deur. Gate 1 = Turbo Stad, 2 = Megastad, 3 = Palmeiland.
+const GATE_Y := [12.5, 21.0, 29.5]
+
+
+static func jumbo_plek(gate: int) -> Vector2:
+	return Vector2(115.5 * T, GATE_Y[gate] * T)
+
+
+static func slurf(gate: int) -> Rect2:
+	return Rect2(111 * T - 8, (GATE_Y[gate] - 1.34) * T - 9, 4.5 * T - 6, 18)
 
 ## Soorten tegels
 enum { WEG = 0, STOEP = 1, GEBOUW = 2, PARK = 3, WATER = 4, VLIEGVELD = 5, CIRCUIT = 6, HEK = 7, ZAND = 8, MUUR = 9 }

@@ -89,10 +89,11 @@ func _init() -> void:
 	geparkeerd.append({"pos": HELIPLATFORMS[0], "hoek": -PI / 2, "type": "sedan", "kleur": Color("#e8412c"), "soort": "heli", "hp": 100, "steel": true})
 	geparkeerd.append({"pos": HELIPLATFORMS[1], "hoek": -PI / 2, "type": "sedan", "kleur": Color("#3070ff"), "soort": "heli", "hp": 100, "steel": true})
 	# Grote luchthaven (in elk land): het passagiersvliegtuig bij de terminal en vier kleine vliegtuigen
-	geparkeerd.append({"pos": Stad.JUMBO_PLEK, "hoek": -PI / 2, "type": "sedan", "kleur": Stad.JUMBO_KLEUR, "soort": "vliegtuig", "hp": 100, "steel": true})
+	for gate in Stad.GATE_Y.size():
+		geparkeerd.append({"pos": Stad.jumbo_plek(gate), "hoek": -PI / 2, "type": "sedan", "kleur": Stad.JUMBO_KLEUR, "soort": "vliegtuig", "hp": 100, "steel": true})
 	var kleuren := ["#f4f6fb", "#e8412c", "#2f80ed", "#ffd23f"]
 	for k in 4:
-		geparkeerd.append({"pos": Vector2(115.5 * T, [11.0, 14.5, 28.0, 31.5][k] * T), "hoek": 0.0, "type": "sedan", "kleur": Color(kleuren[k]), "soort": "vliegtuig", "hp": 100, "steel": true})
+		geparkeerd.append({"pos": Vector2(119.6 * T, [9.5, 16.5, 25.5, 33.0][k] * T), "hoek": 0.0, "type": "sedan", "kleur": Color(kleuren[k]), "soort": "vliegtuig", "hp": 100, "steel": true})
 	if not thuisland():
 		return
 	_vul_parkeerplaats()

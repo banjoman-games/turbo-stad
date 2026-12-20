@@ -86,11 +86,11 @@ func _process(_delta: float) -> void:
 	tijd.text = "Tijd: %ds" % ceili(spel.tijd_over / 60.0) if spel.fase == 1 else "Tijd: --"
 	bezorgd.text = "Bezorgd: %d" % spel.bezorgd
 	turbo.value = spel.turbo * 100
-	turbo_tekst.text = "RENNEN (spatie)" if spel.te_voet else "TURBO (spatie)"
+	turbo_tekst.text = "RENNEN" if spel.te_voet else "TURBO"
 	hint.text = spel.hint if spel.kamer == "" else ""
 	var k: String = Spel.GOOI_GADGETS[spel.gekozen]
 	if spel.voorraad[k] > 0:
-		gadget.text = "%s ×%d   (F = gebruiken, Q = wisselen)" % [Spel.GADGET_NAMEN[k], spel.voorraad[k]]
+		gadget.text = "%s ×%d" % [Spel.GADGET_NAMEN[k], spel.voorraad[k]]
 	else:
 		gadget.text = "Gadgets: koop ze in de winkel"
 	bust.visible = spel.bust > 0
@@ -113,7 +113,7 @@ func _process(_delta: float) -> void:
 	_auto_label.visible = in_auto
 	_balk.auto.value = spel.auto_hp
 	var n := spel.aantal_ongelezen()
-	telefoon_knop_.text = "Telefoon (P)" + (" (%d)" % n if n > 0 else "")
+	telefoon_knop_.text = "Telefoon" + (" (%d)" % n if n > 0 else "")
 
 
 func toon_opdracht(tekst: String) -> void:
@@ -121,12 +121,12 @@ func toon_opdracht(tekst: String) -> void:
 
 
 func toon_weergave(in_3d: bool) -> void:
-	weergave.text = "3D  (V = 2D)" if in_3d else "2D  (V = 3D)"
+	weergave.text = "3D" if in_3d else "2D"
 	overlay.in_3d = in_3d
 
 
 func toon_muziek(aan: bool) -> void:
-	muziek_knop_.text = "Muziek aan (M)" if aan else "Muziek uit (M)"
+	muziek_knop_.text = "Muziek aan" if aan else "Muziek uit"
 
 
 ## Laat een korte melding zien die even blijft staan en dan wegvaagt.

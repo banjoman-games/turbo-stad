@@ -48,7 +48,8 @@ func _draw() -> void:
 	if doel == null:
 		return
 	var kleur := Color("#c77dff") if spel.missie != null and spel.m_doel != null else (Color("#7dff8a") if spel.rit != null else (Color("#ffd23f") if spel.fase == 0 else Color("#3ff2ff")))
-	var a: float = (doel - spel.pos).angle() - wereld_3d.cam_hoek + PI / 2
+	# Pijl omhoog = recht vooruit (de kijkrichting van de camera)
+	var a: float = (doel - spel.pos).angle() - wereld_3d.cam_hoek
 	draw_set_transform(Vector2(W / 2, 128), a)
 	var pijl := PackedVector2Array([Vector2(0, -24), Vector2(-16, 12), Vector2(0, 4), Vector2(16, 12)])
 	draw_colored_polygon(pijl, kleur)

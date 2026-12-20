@@ -156,13 +156,6 @@ theme_override_styles/pressed = SubResource("knop_groen")
 theme_override_styles/focus = SubResource("knop_focus")
 text = "Spelen in 3D"
 
-[node name="WisselUitleg" type="Label" parent="Midden/Doos/Lijst"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 1, 1, 0.8)
-theme_override_font_sizes/font_size = 14
-text = "Tijdens het spelen wissel je met de V-toets."
-horizontal_alignment = 1
-
 [node name="Opslag" type="HBoxContainer" parent="Midden/Doos/Lijst"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -176,13 +169,26 @@ theme_override_colors/font_color = Color(1, 1, 1, 0.85)
 theme_override_font_sizes/font_size = 15
 horizontal_alignment = 1
 
-[node name="Besturing" type="Label" parent="Midden/Doos/Lijst"]
+[node name="BesturingKnop" type="Button" parent="Midden/Doos/Lijst"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 1, 1, 0.8)
+toggle_mode = true
+theme_override_font_sizes/font_size = 18
+text = "Besturing bekijken"
+
+[node name="Besturing" type="Label" parent="Midden/Doos/Lijst"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 0.9)
 theme_override_font_sizes/font_size = 15
-text = "Pijltjes of WASD: gas, rem en sturen · Spatie: turbo/rennen
-E: uitstappen, instappen, stelen of iets doen · F/Q: gadget
-R: beroven · B: omkleden · C: personage · T: radio · H: toeter
-K: kaart · G: RC-vliegtuig · Z/X: hoger/lager vliegen · P: telefoon · M: muziek
-V: 2D/3D · Esc: opslaan en naar het menu"
+text = "Pijltjes of WASD: gas, rem en sturen (te voet: lopen)
+Spatie: turbo (te voet: rennen)
+E: uitstappen, instappen, stelen of iets doen
+F: gadget gebruiken · Q: ander gadget kiezen
+Z / X: hoger / lager vliegen (ook Page Up / Page Down)
+R: beroven · B: omkleden · C: ander personage
+H: toeteren · T: radio · M: muziek aan/uit
+K: grote kaart · P: telefoon · G: RC-vliegtuig
+V: wisselen tussen 2D en 3D · Esc: opslaan en naar het menu"
 horizontal_alignment = 1

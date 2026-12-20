@@ -934,7 +934,13 @@ func _maak_deuren(st: SurfaceTool) -> void:
 
 ## Loopbrug (slurf) van de terminal naar de deur van het passagiersvliegtuig, op pootjes.
 func _maak_slurf(st: SurfaceTool) -> void:
-	var sl := Stad.SLURF
+	for gate in Stad.GATE_Y.size():
+		_maak_een_slurf(st, Stad.slurf(gate))
+		var sl := Stad.slurf(gate)
+		_bord("GATE %d" % (gate + 1), Color("#2f80ed"), Vector3(sl.position.x + 30, 60, sl.get_center().y))
+
+
+func _maak_een_slurf(st: SurfaceTool, sl: Rect2) -> void:
 	var m := sl.get_center()
 	_doos(st, Vector3(sl.size.x, 16, sl.size.y), Color("#c9d2dc"), Vector3(m.x, 30, m.y))
 	_doos(st, Vector3(sl.size.x + 1, 3, sl.size.y + 1), Color("#6b7280"), Vector3(m.x, 39, m.y))
