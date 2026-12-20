@@ -640,7 +640,8 @@ func _teken_kaart() -> void:
 		[Spel.TERMINAL, "#ffffff", "Luchthaven"], [Spel.GEVANGENIS_DEUR, "#9ca3af", "Gevangenis"]]
 	if not Spel.thuisland():
 		plekken = [[Spel.TERMINAL, "#ffffff", "Luchthaven"], [Spel.LAND_BORD, "#c77dff", "Klussen"], [Spel.DEPOT, "#ff8a1f", "Depot"],
-			[Spel.WINKEL, "#ffd23f", "Winkelcentrum"], [Spel.GYM, "#ff9f1c", "Gym"]]
+			[Spel.WINKEL, "#ffd23f", "Winkelcentrum"], [Spel.GYM, "#ff9f1c", "Gym"], [Spel.ZIEKENHUIS, "#ff4d5e", "Ziekenhuis"],
+			[Spel.GEVANGENIS_DEUR, "#9ca3af", "Gevangenis"]]
 	if Stad.land == Stad.VILLA_LAND:
 		plekken.append([Spel.VILLA, "#c77dff", "Villa Bram"])
 	if Stad.land == Stad.RHUIS_LAND:

@@ -101,13 +101,9 @@ func _draw() -> void:
 ## Plekken die er alleen in Turbo Stad zijn.
 func _teken_thuis_plekken() -> void:
 	_blokje(Spel.THUIS, Color("#7dff8a"))
-	_blokje(Spel.ZIEKENHUIS, Color("#ff4d5e"))
-	for bureau in Spel.POLITIEBUREAUS:
-		_blokje(bureau, Color("#5b8cff"))
 	_blokje(Spel.BANK, Color("#14532d"))
 	for h in Spel.INBRAAK_HUIZEN:
 		_blokje(h, Color("#e8412c"), 4)
-	_blokje(Spel.GEVANGENIS_DEUR, Color("#d1d5db"))
 	# Het spoor, de stations en de treinen
 	var a := _op_kaart(Vector2(Spel.SPOOR_X0, Spel.SPOOR_Y0))
 	var b := _op_kaart(Vector2(Spel.SPOOR_X1, Spel.SPOOR_Y1))
@@ -126,6 +122,10 @@ func _teken_rest(nu: int) -> void:
 	_blokje(Spel.DEPOT, Color("#ff8a1f"))
 	_blokje(Spel.WINKEL, Color("#ffd23f"))
 	_blokje(Spel.GYM, Color("#ff9f1c"))
+	_blokje(Spel.ZIEKENHUIS, Color("#ff4d5e"))
+	for bureau in Spel.POLITIEBUREAUS:
+		_blokje(bureau, Color("#5b8cff"))
+	_blokje(Spel.GEVANGENIS_DEUR, Color("#d1d5db"))
 	if spel.route.size() > 1:
 		var lijn := PackedVector2Array()
 		for p in spel.route:

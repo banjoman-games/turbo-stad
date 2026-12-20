@@ -777,7 +777,7 @@ func _maak_oost(st: SurfaceTool, gevels: SurfaceTool, bomen: SurfaceTool) -> voi
 				_voeg_toe(st, _cilinder_arrays(26, 26, 8, 16), Color("#d9a441"), Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(r.position.x + 20, 160, r.position.y - 12) * S))
 				_voeg_toe(st, _cilinder_arrays(27, 27, 5, 16), Color("#7a3b2b"), Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(r.position.x + 20, 160, r.position.y - 6) * S))
 				_bord("TURBO BURGER", Color("#e8412c"), Vector3(m.x, h + 40, m.y))
-			"depot", "winkelcentrum", "gym":
+			"depot", "winkelcentrum", "gym", "politie", "ziekenhuis", "gevangenis":
 				_gebouw(gevels, Vector3(r.size.x, h, r.size.y), kleur, Vector3(m.x, h / 2, m.y), zaad)
 				_doos(st, Vector3(r.size.x + 10, 8, r.size.y + 10), e.dak, Vector3(m.x, h + 2, m.y))   # dakrand
 				if e.soort == "winkelcentrum":
@@ -785,7 +785,20 @@ func _maak_oost(st: SurfaceTool, gevels: SurfaceTool, bomen: SurfaceTool) -> voi
 				elif e.soort == "depot":
 					for k in 4:
 						_doos(st, Vector3(26, 20, 22), Color("#c08a4a"), Vector3(r.position.x + 37 + k * 40, h + 12, r.position.y + 41))
-				var naam: String = {"depot": "PAKKETDEPOT", "winkelcentrum": "WINKELCENTRUM", "gym": "SPORTSCHOOL"}[e.soort]
+				elif e.soort == "politie":
+					_doos(st, Vector3(r.size.x + 1, 14, r.size.y + 1), Color("#f8fafc"), Vector3(m.x, h * 0.55, m.y))   # witte band
+					_doos(st, Vector3(16, 12, 16), Color("#60a5fa"), Vector3(m.x, h + 12, m.y))                     # zwaailicht
+				elif e.soort == "ziekenhuis":
+					_voeg_toe(st, _cilinder_arrays(46, 46, 3, 20), Color("#2b2f38"), Transform3D(Basis(), Vector3(m.x, h + 6, m.y) * S))
+					_doos(st, Vector3(56, 2, 18), Color("#e8412c"), Vector3(m.x, h + 8, m.y))
+					_doos(st, Vector3(18, 2, 56), Color("#e8412c"), Vector3(m.x, h + 8, m.y))
+				elif e.soort == "gevangenis":
+					var wm := Rect2(r.position - Vector2(14, 14), r.size + Vector2(28, 28))   # hoge muur eromheen
+					for zij in [[Vector3(wm.size.x, 40, 6), Vector3(m.x, 20, wm.position.y)], [Vector3(wm.size.x, 40, 6), Vector3(m.x, 20, wm.end.y)],
+							[Vector3(6, 40, wm.size.y), Vector3(wm.position.x, 20, m.y)], [Vector3(6, 40, wm.size.y), Vector3(wm.end.x, 20, m.y)]]:
+						_doos(st, zij[0], Color("#9ca3af"), zij[1])
+				var naam: String = {"depot": "PAKKETDEPOT", "winkelcentrum": "WINKELCENTRUM", "gym": "SPORTSCHOOL",
+					"politie": "POLITIE", "ziekenhuis": "ZIEKENHUIS", "gevangenis": "GEVANGENIS"}[e.soort]
 				_bord(naam, e.dak, Vector3(m.x, h + 46, m.y))
 			"villa":
 				var huis := Rect2(r.position, Vector2(r.size.x * 0.62, r.size.y))
@@ -1385,19 +1398,18 @@ func _maak_stad() -> void:
 	_maak_parkeer_en_poort(st)
 	_maak_deuren(st)
 	_maak_slurf(st)
+	# Gevangeniseiland (in elk land)
+	var ex := (Stad.ISL_X0 + 2) * T
+	var ez := (Stad.ISL_Y0 + 3.5) * T
+	_voeg_toe(st, _cilinder_arrays(150, 170, 6, 24), Color("#6fae5a"), Transform3D(Basis(), Vector3(ex, 1, ez) * S))
+	_gebouw(gevels, Vector3(170, 50, 280), Color("#6b7280"), Vector3(ex, 28, ez), 0.37)
+	_bord("GEVANGENIS", Color("#6b7280"), Vector3(ex, 75, ez))
 	if not Spel.thuisland():
 		_maak_lantaarns(st)
 		_maak_straatbomen(bomen)
 		_maak_stad_af(st, gevels, vijvers)
 		return
 	_maak_brievenbus(st)
-
-	# Gevangeniseiland
-	var ex := (Stad.ISL_X0 + 2) * T
-	var ez := (Stad.ISL_Y0 + 3.5) * T
-	_voeg_toe(st, _cilinder_arrays(150, 170, 6, 24), Color("#6fae5a"), Transform3D(Basis(), Vector3(ex, 1, ez) * S))
-	_gebouw(gevels, Vector3(170, 50, 280), Color("#6b7280"), Vector3(ex, 28, ez), 0.37)
-	_bord("GEVANGENIS", Color("#6b7280"), Vector3(ex, 75, ez))
 
 	_maak_spoor(st)
 	_maak_lantaarns(st)
@@ -2212,7 +2224,7 @@ func _maak_schijven() -> void:
 		[Spel.HELIWINKEL, "#ffd23f"], [Spel.BANK, "#14532d"], [Spel.BRIEVENBUS, "#e11d48"], [Spel.TERMINAL, "#2f80ed"]]
 	if not Spel.thuisland():
 		plekken = [[Spel.HANGAR, "#ffd23f"], [Spel.HELIWINKEL, "#ffd23f"], [Spel.TERMINAL, "#2f80ed"], [Spel.LAND_BORD, "#c77dff"],
-			[Spel.GYM, "#ff9f1c"]]
+			[Spel.GYM, "#ff9f1c"], [Spel.ZIEKENHUIS, "#ff4d5e"]]
 	if Stad.land == Stad.VILLA_LAND:
 		plekken.append([Spel.VILLA, "#ffd23f"])
 	if Stad.land == Stad.RHUIS_LAND:

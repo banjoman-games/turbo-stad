@@ -63,13 +63,16 @@ const LANDEN := [
 ]
 ## Villa Bram staat op Palmeiland, het huis van Rappe Ronnie in Megastad (bouwblokken).
 const VILLA_LAND := 2
-const VILLA_BLOK := Vector2i(3, 2)
+const VILLA_BLOK := Vector2i(5, 2)
 const RHUIS_LAND := 1
 const RHUIS_BLOK := Vector2i(2, 7)
 ## In Megastad en op Palmeiland staan het pakketdepot, het winkelcentrum en de sportschool
 ## op dezelfde blokken als in Turbo Stad: dan kloppen de ingangen (Spel.DEPOT, WINKEL, GYM) overal.
 const LAND_GEBOUWEN := {Vector2i(2, 0): ["depot", 60, "#d97706", "#7c2d12"], Vector2i(5, 5): ["winkelcentrum", 70, "#c026d3", "#4a044e"],
-	Vector2i(3, 1): ["gym", 55, "#f97316", "#3b2a1a"]}
+	Vector2i(3, 1): ["gym", 55, "#f97316", "#3b2a1a"],
+	Vector2i(8, 2): ["politie", 70, "#3b5bdb", "#1e3a8a"], Vector2i(1, 8): ["politie", 70, "#3b5bdb", "#1e3a8a"],
+	Vector2i(4, 4): ["politie", 70, "#3b5bdb", "#1e3a8a"], Vector2i(3, 2): ["ziekenhuis", 120, "#f8fafc", "#e8412c"],
+	Vector2i(10, 1): ["gevangenis", 60, "#6b7280", "#374151"]}
 
 ## Het land waar je nu bent. Een static var blijft bewaard als de scene opnieuw wordt geladen.
 static var land := 0

@@ -187,9 +187,7 @@ func _teken_eiland(ci: CanvasItem) -> void:
 	ci.draw_rect(Rect2(-14, -14, m.x + 28, m.y + 28), Color("#f0d9a0"))
 	# Boeienlijn: de grens van de wereld
 	ci.draw_rect(Rect2(-wm, -wm, m.x + 2 * wm, m.y + 2 * wm), Color(1, 1, 1, 0.5), false, 2)
-	if not Spel.thuisland():
-		return
-	# Gevangeniseiland
+	# Gevangeniseiland (in elk land)
 	var ix := Stad.ISL_X0 * T
 	var iy := Stad.ISL_Y0 * T
 	var iw := (Stad.ISL_X1 - Stad.ISL_X0 + 1) * T
@@ -495,7 +493,7 @@ func _teken_oost_gebouw(ci: CanvasItem, e: Dictionary) -> void:
 			ci.draw_rect(Rect2(r.get_center() + Vector2(-30, -28), Vector2(60, 7)), Color("#7a3b2b"))
 			ci.draw_rect(Rect2(r.get_center() + Vector2(-30, -21), Vector2(60, 4)), Color("#4fae55"))
 			_tekst(ci, Vector2(r.position.x, r.get_center().y + 40), r.size.x, "TURBO BURGER", 22, Color("#ffd23f"))
-		"depot", "winkelcentrum", "gym":
+		"depot", "winkelcentrum", "gym", "politie", "ziekenhuis", "gevangenis":
 			# Pakketdepot, winkelcentrum en sportschool in Megastad en op Palmeiland
 			ci.draw_rect(r, kleur)
 			ci.draw_rect(r.grow(-12), kleur.darkened(0.12))
@@ -507,11 +505,22 @@ func _teken_oost_gebouw(ci: CanvasItem, e: Dictionary) -> void:
 			elif e.soort == "depot":
 				for k in 4:  # pakketjes op het dak
 					ci.draw_rect(Rect2(r.position + Vector2(24 + k * 40, 30), Vector2(26, 22)), Color("#c08a4a"))
+			elif e.soort == "politie":
+				ci.draw_rect(Rect2(r.position + Vector2(0, r.size.y * 0.42), Vector2(r.size.x, 18)), Color("#f8fafc"))  # witte streep
+				ci.draw_circle(r.get_center() + Vector2(0, -40), 14, Color("#60a5fa"))   # zwaailicht
+			elif e.soort == "ziekenhuis":
+				ci.draw_circle(r.get_center(), 46, Color("#2b2f38"))   # helikopterplatform met rood kruis
+				ci.draw_rect(Rect2(r.get_center() - Vector2(28, 9), Vector2(56, 18)), Color("#e8412c"))
+				ci.draw_rect(Rect2(r.get_center() - Vector2(9, 28), Vector2(18, 56)), Color("#e8412c"))
+			elif e.soort == "gevangenis":
+				for k in range(int(r.position.x) + 20, int(r.end.x) - 10, 22):   # tralies
+					ci.draw_rect(Rect2(k, r.position.y + 40, 6, r.size.y - 90), Color("#374151"))
 			else:
 				ci.draw_rect(Rect2(r.get_center() - Vector2(46, 6), Vector2(92, 12)), Color("#374151"))   # halter
 				ci.draw_circle(r.get_center() - Vector2(46, 0), 18, Color("#111827"))
 				ci.draw_circle(r.get_center() + Vector2(46, 0), 18, Color("#111827"))
-			var naam: String = {"depot": "PAKKETDEPOT", "winkelcentrum": "WINKELCENTRUM", "gym": "SPORTSCHOOL"}[e.soort]
+			var naam: String = {"depot": "PAKKETDEPOT", "winkelcentrum": "WINKELCENTRUM", "gym": "SPORTSCHOOL",
+				"politie": "POLITIE", "ziekenhuis": "ZIEKENHUIS", "gevangenis": "GEVANGENIS"}[e.soort]
 			_tekst(ci, Vector2(r.position.x, r.end.y - 28), r.size.x, naam, 20, Color.WHITE)
 		"villa":
 			# Witte villa met een plat dak, en rechts een zwembad met ligbedjes

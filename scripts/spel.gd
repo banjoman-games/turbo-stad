@@ -209,7 +209,7 @@ func deuren() -> Array:
 		lijst.append([h, "#5b3a29", "deur"])
 	if not thuisland():
 		lijst = [[HANGAR, "#6b4a2a", "hangar"], [TERMINAL, "#2f80ed", "dubbel"], [WINKEL, "#a21caf", "dubbel"],
-			[GYM, "#ff9f1c", "dubbel"], [DEPOT, "#ff8a1f", "garage"]]
+			[GYM, "#ff9f1c", "dubbel"], [DEPOT, "#ff8a1f", "garage"], [ZIEKENHUIS, "#e8412c", "dubbel"], [GEVANGENIS_DEUR, "#4b5563", "dubbel"]]
 	if Stad.land == Stad.VILLA_LAND:
 		lijst.append([VILLA, "#111827", "dubbel"])
 	if Stad.land == Stad.RHUIS_LAND:
@@ -286,7 +286,8 @@ func _check_deuren() -> void:
 			opslaan()
 		else:
 			melding.emit("Dit huis kost €2000. Ronnie heeft €%d op zak." % geld)
-	# Sportschool en winkelcentrum: in elk land
+	# Sportschool, winkelcentrum en ziekenhuis: in elk land
+	_ziekenhuis_tik()
 	if _deur("gym", GYM, 30, 60):
 		ga_binnen("gym")
 	if _deur("winkel", WINKEL, 32, 50):
@@ -298,7 +299,6 @@ func _check_deuren() -> void:
 			ga_binnen("home")
 		else:
 			melding.emit("Dit is niet jouw huis! Alleen de hoofdpersoon woont hier")
-	_ziekenhuis_tik()
 	for i in stations.size():
 		if _deur("station%d" % i, stations[i].pos, 26, 60) and trein_rit == null:
 			station_nu = i
@@ -456,11 +456,6 @@ func _einde(s: String) -> void:
 	_einde_soort = s
 	_raak_teller = 0
 	stop_auto_rijden()
-	if not thuisland():
-		var boete := roundi(geld * 0.3)
-		geld -= boete
-		gepakt.emit("K.O.!" if s == "ko" else "GEPAKT!", "Je wordt het land uitgezet en teruggevlogen naar Turbo Stad. Kosten: €%d" % boete)
-		return
 	if s == "ko":
 		var kwijt := mini(geld, 50)
 		geld -= kwijt
@@ -478,14 +473,6 @@ func _einde(s: String) -> void:
 
 ## Na "GEPAKT!" of "K.O.!": naar de gevangenis, het bureau of het ziekenhuis.
 func na_einde() -> void:
-	if not thuisland():
-		# In het buitenland: geen cel of ziekenhuis, je wordt teruggevlogen naar Turbo Stad
-		_over = false
-		gezocht = 0
-		politie.clear()
-		leven = maxf(leven, 60)
-		reis_naar(0)
-		return
 	if _naar_cel_na_einde:
 		start_gevangenis(_eiland_na_einde)
 	else:

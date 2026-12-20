@@ -12,7 +12,7 @@ const GYM := Vector2(31 * T + 16, 14.5 * T)  ## voor de deur van de sportschool
 const FASTFOOD := Vector2(92 * T, 42 * T + T / 2.0)   ## deur van Turbo Burger (op de stoep boven het blok)
 const RCSHOP := Vector2(45 * T + T / 2.0, 15 * T + T / 2.0)
 const BANK := Vector2(50 * T + T / 2.0, 53 * T + T / 2.0)
-const VILLA := Vector2(26.5 * T, 21 * T)     ## deur van Villa Bram (op Palmeiland, Stad.VILLA_LAND)
+const VILLA := Vector2(42.5 * T, 21 * T)     ## deur van Villa Bram (op Palmeiland, Stad.VILLA_LAND)
 const RHUIS := Vector2(18.5 * T, 61 * T)     ## deur van het huis van Ronnie (in Megastad, Stad.RHUIS_LAND)
 const LAND_BORD := Vector2(103.5 * T, 27 * T)  ## klussenbord tegenover de terminal (in Megastad en op Palmeiland)
 const STEIGER := Vector2(T / 2.0, 44 * T + T / 2.0)
@@ -49,7 +49,7 @@ var ronnie_huis := false      ## heeft Ronnie zijn huis gekocht?
 var sloten := {}              ## voorkomt dat een deur steeds opnieuw opengaat
 var garages := [              ## eigen garages bij de huizen (elk in zijn eigen land)
 	{"eigenaar": 0, "n": "jouw garage", "pos": Vector2(9 * T + T / 2.0, 14 * T + T / 2.0), "autos": [], "land": 0},
-	{"eigenaar": 2, "n": "de garage van Bram", "pos": Vector2(29 * T, 23.5 * T), "autos": [], "land": Stad.VILLA_LAND},
+	{"eigenaar": 2, "n": "de garage van Bram", "pos": Vector2(45 * T, 23.5 * T), "autos": [], "land": Stad.VILLA_LAND},
 	{"eigenaar": 1, "n": "de garage van Ronnie", "pos": Vector2(21 * T, 63.5 * T), "autos": [], "land": Stad.RHUIS_LAND},
 ]
 var garage_nu := -1           ## welke eigen garage open is (voor het venster)
