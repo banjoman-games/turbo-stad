@@ -17,6 +17,8 @@ const MUUR_HOOG := 64.0         ## pixels
 const MUUR_DIK := 14.0
 
 var spel: Spel
+var _vorige_kloop := 0.0
+var _zwaai := 0.0
 var wereld_3d: Node3D           ## voor het poppetje-model (wereld_3d._poppetje_mesh)
 var vloer_tex: Texture2D        ## de kamer van bovenaf, getekend door binnen_2d
 
@@ -85,8 +87,13 @@ func werk_bij(delta: float) -> void:
 	var ps := "%s %s %s" % [o.shirt, o.pants, o.hair]
 	if ps != _pop_sleutel:
 		_pop_sleutel = ps
-		_speler.mesh = wereld_3d._poppetje_mesh(Color(o.shirt), Color(o.pants), Color(o.hair))
+		wereld_3d.maak_pop(_speler, Color(o.shirt), Color(o.pants), Color(o.hair))
 	_speler.position = _p3(spel.kpos, absf(sin(spel.kloop * 0.12)) * 1.5)
+	# Benen en armen zwaaien als je loopt
+	var loopt: bool = spel.kloop != _vorige_kloop
+	_vorige_kloop = spel.kloop
+	_zwaai = move_toward(_zwaai, (1.0 if spel.in_turbo else 0.6) if loopt else 0.0, 0.12)
+	wereld_3d.zwaai_pop(_speler, spel.kloop * 0.12, _zwaai)
 	_speler.rotation.y = -spel.khoek
 	_werk_gevangenen_bij()
 	_zet_camera(1.0 - pow(0.85, delta * 60))

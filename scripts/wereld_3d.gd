@@ -427,6 +427,11 @@ var _bundel_mat: ShaderMaterial      ## lichtbundels van koplampen op de weg
 var _koplamp_spot: SpotLight3D       ## echte koplamp van jouw auto ('s nachts)
 var _poelen: MeshInstance3D
 var _poppetje_sleutel := ""
+var _vorige_loop_fase := 0.0
+var _zwaai := 0.0                     ## hoe ver de benen zwaaien (0 = stil, 1 = rennen)
+var _rotor: MeshInstance3D            ## de grote wieken van jouw heli (draaien)
+var _staartrotor: MeshInstance3D
+var _rotor_hoek := 0.0
 var _boom_mat: ShaderMaterial        ## alle bomen (zie BOOM_SHADER)
 
 
@@ -517,10 +522,16 @@ func _werk_speler_bij() -> void:
 		var sl := "%s %s %s" % [o.shirt, o.pants, o.hair]
 		if sl != _poppetje_sleutel:
 			_poppetje_sleutel = sl
-			_poppetje.mesh = _poppetje_mesh(Color(o.shirt), Color(o.pants), Color(o.hair), 0, POP_SCHAAL)
+			maak_pop(_poppetje, Color(o.shirt), Color(o.pants), Color(o.hair), POP_SCHAAL)
 		_zet_op(_poppetje, spel.pos, spel.hoek)
+		# Benen en armen zwaaien als je loopt, verder en sneller als je rent
+		var loopt: bool = spel.loop_fase != _vorige_loop_fase
+		_vorige_loop_fase = spel.loop_fase
+		var rent: bool = spel.in_turbo and spel.turbo > 0.02
+		_zwaai = move_toward(_zwaai, (1.0 if rent else 0.6) if loopt else 0.0, 0.12)
+		zwaai_pop(_poppetje, spel.loop_fase * 0.25, _zwaai)
 		# een klein huppeltje tijdens het lopen
-		_poppetje.position.y += absf(sin(spel.loop_fase * 0.25)) * 1.5 * S
+		_poppetje.position.y += absf(sin(spel.loop_fase * 0.25)) * (2.5 if rent else 1.5) * S * _zwaai
 		if spel.parachute >= 0:
 			_poppetje.position.y = spel.parachute * 160 * S
 		elif spel.op_dak:
@@ -536,6 +547,14 @@ func _werk_speler_bij() -> void:
 		_speler_sleutel = sleutel
 		_speler_model.mesh = _voertuig_mesh(spel.soort, spel.auto_type, spel.auto_kleur, true)
 	_zet_op(_speler_model, spel.pos, spel.hoek)
+	# Heli-wieken: langzaam op de grond, heel snel in de lucht
+	var heli: bool = spel.soort == "heli"
+	_rotor.visible = heli
+	_staartrotor.visible = heli
+	if heli:
+		_rotor_hoek += (0.9 if spel.hoogte > 0 else 0.25)
+		_rotor.rotation.y = _rotor_hoek
+		_staartrotor.rotation.z = _rotor_hoek * 1.6
 	if Spel.is_lucht(spel.soort):
 		_speler_model.position.y = (spel.hoogte * 160 + 6) * S
 
@@ -1438,9 +1457,26 @@ func _maak_voertuigen() -> void:
 	_speler_model = MeshInstance3D.new()
 	add_child(_speler_model)
 	_poppetje = MeshInstance3D.new()
-	_poppetje.mesh = _poppetje_mesh(Color("#e8412c"), Color("#2b2b3a"), Color("#5a3a1a"), 0, POP_SCHAAL)
 	_poppetje.material_override = _kleur_mat
+	maak_pop(_poppetje, Color("#e8412c"), Color("#2b2b3a"), Color("#5a3a1a"), POP_SCHAAL)
 	add_child(_poppetje)
+	# Draaiende wieken voor jouw heli (de heli zelf heeft dan geen vaste wieken)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_doos(st, Vector3(70, 1.5, 4), Color("#1d0f05"), Vector3.ZERO)
+	_doos(st, Vector3(4, 1.5, 70), Color("#1d0f05"), Vector3.ZERO)
+	_rotor = MeshInstance3D.new()
+	_rotor.mesh = _schaal_mesh(_commit(st), 1.4, 0)
+	_rotor.position = Vector3(0, 27 * 1.4, 0) * S
+	_speler_model.add_child(_rotor)
+	st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_doos(st, Vector3(1.5, 9, 1.5), Color("#2b2f36"), Vector3.ZERO)
+	_doos(st, Vector3(9, 1.5, 1.5), Color("#2b2f36"), Vector3.ZERO)
+	_staartrotor = MeshInstance3D.new()
+	_staartrotor.mesh = _schaal_mesh(_commit(st), 1.4, 0)
+	_staartrotor.position = Vector3(-40, 19, 3.5) * 1.4 * S
+	_speler_model.add_child(_staartrotor)
 
 	_doel_baken = MeshInstance3D.new()
 	var cil := CylinderMesh.new()
@@ -1560,7 +1596,44 @@ func _voeg_bundel_toe(mesh: ArrayMesh, l: float, w: float) -> void:
 ## Een poppetje van blokjes (ongeveer 1,9 meter lang). Het kijkt langs +x.
 ## deel: 0 = alles, 1 = alleen het shirt (in het wit), 2 = alles behalve het shirt.
 ## Met deel 1 en 2 kunnen we voetgangers elk een eigen shirtkleur geven.
-func _poppetje_mesh(shirt: Color, broek: Color, haar: Color, deel := 0, schaal := 1.0) -> Mesh:
+## Een poppetje met losse benen en armen die kunnen zwaaien: het lijf is het model zelf,
+## de benen en armen zijn kinderen die draaien rond de heup en de schouder.
+func maak_pop(pop: MeshInstance3D, shirt: Color, broek: Color, haar: Color, schaal := 1.0) -> void:
+	pop.mesh = _poppetje_mesh(shirt, broek, haar, 0, schaal, true)
+	for c in pop.get_children():
+		pop.remove_child(c)
+		c.queue_free()
+	var huid := Color("#f1c27d")
+	for kant in [-1, 1]:
+		var st := SurfaceTool.new()   # been: draait rond de heup (12 hoog)
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_doos(st, Vector3(4, 12, 5) * schaal, broek, Vector3(0, -6, 0) * schaal)
+		var been := MeshInstance3D.new()
+		been.mesh = _commit(st)
+		been.position = Vector3(0, 12, kant * 3.5) * schaal * S
+		been.name = "been%d" % (kant + 1)
+		st = SurfaceTool.new()        # arm met hand: draait rond de schouder (23 hoog)
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_doos(st, Vector3(4, 11, 3) * schaal, shirt, Vector3(0, -5.5, 0) * schaal)
+		_doos(st, Vector3(4, 3, 3) * schaal, huid, Vector3(0, -12.5, 0) * schaal)
+		var arm := MeshInstance3D.new()
+		arm.mesh = _commit(st)
+		arm.position = Vector3(0, 23, kant * 9.5) * schaal * S
+		arm.name = "arm%d" % (kant + 1)
+		for d in [been, arm]:
+			d.material_override = pop.material_override
+			pop.add_child(d)
+
+
+## Laat benen en armen zwaaien. `fase` telt op tijdens het lopen, `hoeveel` = 0 (stil) tot 1 (rennen).
+static func zwaai_pop(pop: MeshInstance3D, fase: float, hoeveel: float) -> void:
+	var a := sin(fase) * 0.8 * hoeveel
+	for c in pop.get_children():
+		var kant := 1.0 if c.name.ends_with("0") else -1.0
+		c.rotation.z = a * kant * (0.8 if c.name.begins_with("arm") else 1.0) * (-1.0 if c.name.begins_with("arm") else 1.0)
+
+
+func _poppetje_mesh(shirt: Color, broek: Color, haar: Color, deel := 0, schaal := 1.0, zonder_ledematen := false) -> Mesh:
 	var huid := Color("#f1c27d")
 	var oog := Color("#1d0f05")
 	var stukken := [  # [maat, kleur, plek, is_shirt]
@@ -1571,7 +1644,7 @@ func _poppetje_mesh(shirt: Color, broek: Color, haar: Color, deel := 0, schaal :
 		[Vector3(1, 1.5, 1.5), oog, Vector3(5, 29.5, -2), false],      # ogen
 		[Vector3(1, 1.5, 1.5), oog, Vector3(5, 29.5, 2), false],
 	]
-	for kant in [-1, 1]:
+	for kant in ([] if zonder_ledematen else [-1, 1]):
 		stukken.append([Vector3(4, 12, 5), broek, Vector3(0, 6, kant * 3.5), false])     # benen
 		stukken.append([Vector3(4, 11, 3), shirt, Vector3(0, 17.5, kant * 9.5), true])   # armen
 		stukken.append([Vector3(4, 3, 3), huid, Vector3(0, 10.5, kant * 9.5), false])    # handen
@@ -1794,7 +1867,7 @@ func _maak_winkel_ring() -> void:
 func _voertuig_mesh(soort: String, type: String, kleur: Color, speler: bool) -> Mesh:
 	match soort:
 		"vliegtuig": return _vliegtuig_mesh(kleur, false)
-		"heli": return _heli_mesh(kleur)
+		"heli": return _heli_mesh(kleur, not speler)
 	return _auto_mesh(type, kleur, speler)
 
 
@@ -1927,8 +2000,8 @@ func _plat(st: SurfaceTool, punten: Array, h: float, d: float, kleur: Color) -> 
 		_vier(st, p3.call(a, h - d / 2), p3.call(b, h - d / 2), p3.call(b, h + d / 2), p3.call(a, h + d / 2), kleur.darkened(0.2))
 
 
-func _heli_mesh(kleur: Color) -> Mesh:
-	var sleutel := "heli %s" % kleur.to_html()
+func _heli_mesh(kleur: Color, met_wieken := true) -> Mesh:
+	var sleutel := "heli %s %s" % [kleur.to_html(), met_wieken]
 	if _auto_meshes.has(sleutel):
 		return _auto_meshes[sleutel]
 	var st := SurfaceTool.new()
@@ -1943,11 +2016,13 @@ func _heli_mesh(kleur: Color) -> Mesh:
 	_doos(st, Vector3(28, 14, 18), kleur, Vector3(0, 14, 0))
 	_doos(st, Vector3(30, 4, 4), kleur, Vector3(-26, 16, 0))
 	_doos(st, Vector3(7, 9, 1.5), kleur.darkened(0.2), Vector3(-40, 20, 0))          # staartvin
-	_doos(st, Vector3(1.5, 7, 1.5), donker, Vector3(-40, 17, 3))                     # staartrotor
+	if met_wieken:
+		_doos(st, Vector3(1.5, 7, 1.5), donker, Vector3(-40, 17, 3))                 # staartrotor
 	_doos(st, Vector3(8, 8, 14), Color("#9fd8ff"), Vector3(12, 16, 0))
 	_doos(st, Vector3(3, 4, 3), donker, Vector3(0, 23, 0))                            # rotoras
-	_doos(st, Vector3(70, 1.5, 4), Color("#1d0f05"), Vector3(0, 25, 0))
-	_doos(st, Vector3(4, 1.5, 70), Color("#1d0f05"), Vector3(0, 25, 0))
+	if met_wieken:  # jouw eigen heli krijgt losse, draaiende wieken (_rotor)
+		_doos(st, Vector3(70, 1.5, 4), Color("#1d0f05"), Vector3(0, 25, 0))
+		_doos(st, Vector3(4, 1.5, 70), Color("#1d0f05"), Vector3(0, 25, 0))
 	var lampen := SurfaceTool.new()
 	lampen.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_doos(lampen, Vector3(2, 2, 2), Color(1, 0.15, 0.15, 0.25), Vector3(-40, 25, 0))   # knipperlicht op de staart

@@ -483,7 +483,7 @@ func _loop() -> void:
 	# Meer stamina (door te eten): je rent langer en bent sneller uitgerust
 	turbo = maxf(0, turbo - 0.006 * (1 - 0.15 * fit.sta)) if rennen and beweegt else minf(1, turbo + 0.003 * (1 + 0.2 * fit.sta))
 	if beweegt:
-		loop_fase += sp
+		loop_fase += sp * (1.5 if rennen else 1.0)   # rennen: je benen gaan veel sneller
 	# Over een hek klimmen: eerst omhoog klimmen, dan eroverheen, dan springen
 	var op_hek := stad.tegel_op(pos) == Stad.HEK
 	var naar_hek := beweegt and stad.tegel_op(pos + richting * 12) == Stad.HEK
