@@ -294,6 +294,9 @@ func _check_trap() -> void:
 ## Lopen op het station: perron, loopbrug en trap. Van de trap af lopen = weer op de stoep.
 func _perron_lopen() -> void:
 	var st: Dictionary = stations[perron]
+	if not _op_station(st, pos):
+		perron = -1   # vangnet: je staat helemaal niet op dit station
+		return
 	var m := Vector2(in_stuur, (1.0 if in_rem else 0.0) - (1.0 if in_gas else 0.0))
 	if besturing_3d:
 		hoek += in_stuur * 0.07

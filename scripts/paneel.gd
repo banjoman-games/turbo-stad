@@ -8,6 +8,7 @@ extends CanvasLayer
 ## Zolang een venster open is, pauzeert main.gd het spel.
 
 signal gesloten
+signal actie(naam: String)   ## voor main: "startmenu" of "muziek" (uit het pauzemenu)
 
 const KLEUR_ACHTER := Color("#13243a")
 
@@ -51,7 +52,7 @@ func open(nieuw: String) -> void:
 	if nieuw == "missie" and spel.volgende_missie() == null:
 		spel.melding.emit("Je hebt alle missies gedaan. Je bent de koning van Turbo Stad!")
 		return
-	if nieuw in ["missie", "race", "personages", "garage"] and not Spel.thuisland():
+	if nieuw in ["missie", "race", "garage"] and not Spel.thuisland():
 		spel.melding.emit("Dat kan alleen thuis in Turbo Stad")
 		return
 	if nieuw == "personages" and (spel.kamer != "" or spel.gevangenis != null):
@@ -209,10 +210,38 @@ func _pas_hoogte_aan() -> void:
 	var scroll: ScrollContainer = _doos.get_child(0)
 	var max_h := mini(560, int(get_viewport().get_visible_rect().size.y) - 80)
 	for i in 2:
+		if not is_inside_tree():
+			return   # het spel wordt net opnieuw geladen
 		await get_tree().process_frame
-		if not is_instance_valid(_inhoud):
+		if not is_inside_tree() or not is_instance_valid(_inhoud):
 			return
 		scroll.custom_minimum_size.y = minf(_inhoud.get_combined_minimum_size().y, max_h)
+
+
+# ------------------------------------------------------------------ pauzemenu
+
+var _toon_besturing := false
+
+func _bouw_pauze() -> void:
+	_rand(Color("#ffd23f"), 420)
+	_titel("Pauze", Color("#ffd23f"))
+	_tekst("Het spel staat stil. Wat wil je doen?", Color.WHITE, 16)
+	_knop("▶  Verder spelen", sluit, false, Color("#27ae60"))
+	_knop("🎮  Besturing verbergen" if _toon_besturing else "🎮  Besturing bekijken", func():
+		_toon_besturing = not _toon_besturing
+		_bouw(), false, Color("#2f80ed"))
+	if _toon_besturing:
+		_tekst("Pijltjes/WASD: rijden en lopen · Spatie: turbo/rennen\nE: uit-/instappen, iets doen · F: gadget · Q: ander gadget\n" +
+			"Z/X: hoger/lager vliegen · R: beroven (in een winkel: overvallen)\nB: omkleden · C: personage · H: toeter · T: radio · M: muziek\n" +
+			"K: kaart · P: telefoon · G: RC-vliegtuig · V: 2D/3D · Esc: pauze", Color(1, 1, 1, 0.85), 14)
+	_knop("💾  Opslaan", func():
+		spel.opslaan()
+		spel.melding.emit("Opgeslagen!")
+		sluit(), spel._over, Color("#2f80ed"))
+	_knop("🎵  Muziek aan/uit", func(): actie.emit("muziek"), false, Color("#9b51e0"))
+	_knop("🏠  Opslaan en naar het startmenu", func():
+		sluit()
+		actie.emit("startmenu"), false, Color("#d6203a"))
 
 
 # ------------------------------------------------------------------ kluis
@@ -480,11 +509,15 @@ func _bouw_missie() -> void:
 func _bouw_landmissie() -> void:
 	_rand(Color("#c77dff"), 460)
 	_titel("Klussen in " + Stad.LANDEN[Stad.land].naam, Color("#c77dff"))
-	_tekst("Verdien hier geld. Elke klus kun je zo vaak doen als je wilt.", Color.WHITE, 15)
+	_tekst("Verdien hier geld. Elke klus kun je zo vaak doen als je wilt." + (
+		" ⭐ = speciaal voor %s!" % spel.namen[spel.personage] if spel.personage == Spel.HUIS_LAND.find(Stad.land) else ""), Color.WHITE, 15)
 	var lijst: Array = spel.LAND_MIS.get(Stad.land, [])
 	for i in lijst.size():
 		var M: Dictionary = lijst[i]
-		_rij(M.n, M.d + " (%d sec)" % M.lim, "€%d" % M.r, func():
+		var voor: int = M.get("voor", -1)
+		if voor >= 0 and voor != spel.personage:
+			continue   # een klus voor een ander personage
+		_rij(("⭐ " if voor >= 0 else "") + M.n, M.d + " (%d sec)" % M.lim, "€%d" % M.r, func():
 			sluit()
 			spel.start_land_missie(i))
 	_knop("Sluiten", sluit, false, Color("#d6203a"))

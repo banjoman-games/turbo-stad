@@ -68,7 +68,12 @@ func _ready() -> void:
 	spel.reizen.connect(func(): _herlaad_voor_land(in_3d, spel.verkenmodus, spel.opslag))
 	muziek.dj.connect(hud.toon_dj)
 	menu.spelen.connect(_start)
-	hud.menu_knop.connect(_naar_menu)
+	hud.menu_knop.connect(func(): _open_paneel("pauze"))
+	paneel.actie.connect(func(naam: String):
+		if naam == "startmenu":
+			_naar_menu()
+		elif naam == "muziek":
+			_wissel_muziek())
 	hud.telefoon_knop.connect(func():
 		if gestart and not get_tree().paused and spel.kamer == "":
 			_open_paneel("telefoon"))
@@ -166,7 +171,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		spel.melding.emit("3D-weergave" if in_3d else "2D-weergave")
 	elif event.is_action_pressed("menu"):
 		get_viewport().set_input_as_handled()
-		_naar_menu()
+		_open_paneel("pauze")
 	elif event.is_action_pressed("muziek"):
 		_wissel_muziek()
 	elif event.is_action_pressed("radio") and not get_tree().paused:

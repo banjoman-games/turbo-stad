@@ -821,7 +821,6 @@ func _maak_kamers() -> void:
 	# Verdieping 1: de lange gang met de gates. Een tussenmuur zorgt dat je eerst helemaal naar
 	# rechts loopt (over de loopband) en dan bovenlangs terug langs gate 3, 2 en 1.
 	kamers.terminal.floors.append({"naam": "Gates", "vast": [_r(26, 196, 484, 10),
-			_r(GATE_X[0] - 40, 34, 80, 26), _r(GATE_X[1] - 40, 34, 80, 26), _r(GATE_X[2] - 40, 34, 80, 26),
 			_r(70, 130, 120, 16), _r(270, 130, 120, 16), _r(470, 130, 100, 16)],
 		"plekken": [
 			{"p": Vector2(60, 300), "t": "Terug naar de hal", "f": func():
@@ -876,7 +875,7 @@ func mijn_gate() -> int:
 
 
 func _gate_plek(g: int) -> Dictionary:
-	return {"p": Vector2(GATE_X[g], 82),
+	return {"p": Vector2(GATE_X[g], 50),
 		"t": func(): return "Gate %d: instappen" % (g + 1) if g + 1 == mijn_gate() else "Gate %d: naar %s" % [g + 1, Stad.LANDEN[g].naam],
 		"f": func():
 			if g + 1 != mijn_gate():

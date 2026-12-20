@@ -47,6 +47,7 @@ func _init() -> void:
 	super()
 	_maak_baan()
 	_maak_missies()
+	_maak_meer_missies()
 	_maak_land_missies()
 
 
@@ -500,6 +501,7 @@ func _terug(s: String) -> void:
 		_parkeer(mijn_auto)
 	soort = "auto"
 	hoogte = 0
+	perron = -1
 	if s == "ko":
 		mijn_auto = {"pos": ZIEKENHUIS_AUTO, "hoek": -PI / 2, "type": auto_type, "kleur": auto_kleur, "hp": 100, "soort": "auto"}
 		pos = ZIEKENHUIS + Vector2(0, T)
@@ -726,8 +728,6 @@ func _race_tik() -> void:
 # ------------------------------------------------------------------ personages
 
 func personage_vrij(i: int) -> bool:
-	if not thuisland():
-		return i == personage  # de anderen zijn thuis in Turbo Stad
 	return i == 0 or (i == 1 and missies_klaar >= 1) or (i == 2 and missies_klaar >= 4)
 
 
@@ -765,14 +765,67 @@ func wissel_personage(i: int) -> void:
 		c.pos = pos
 	pos = c.pos
 	hoek = c.hoek
+	var team: bool = missie != null and missie.M.get("team", false)
+	if not team:
+		# Meteen naar je eigen huis. Woon je in een ander land? Dan reis je erheen.
+		if c.out != null:
+			outfit.merge(c.out, true)
+		var land: int = HUIS_LAND[i]
+		if land != Stad.land:
+			naar_huis = true
+			melding.emit("Je speelt nu als %s! Op naar huis in %s..." % [namen[i], Stad.LANDEN[land].naam])
+			reis_naar(land)
+			return
+		_zet_thuis()
+		melding.emit("Je speelt nu als %s!" % namen[i])
+		opslaan()
+		return
 	snelheid = Vector2.ZERO
 	te_voet = true
 	op_dak = false
 	parachute = -1
+	perron = -1     # niet blijven "zweven" op een perron
+	klim = 0.0
+	klimt = false
 	if c.out != null:
 		outfit.merge(c.out, true)
 	melding.emit("Je speelt nu als %s!" % namen[i])
 	opslaan()
+
+
+## In welk land woont elk personage? 0 = jij (Turbo Stad), 1 = Ronnie (Megastad), 2 = Bram (Palmeiland).
+const HUIS_LAND := [0, Stad.RHUIS_LAND, Stad.VILLA_LAND]
+static var naar_huis := false   ## na het reizen meteen in je eigen huis zetten
+
+
+## Zet het huidige personage in zijn eigen huis (in dit land).
+func _zet_thuis() -> void:
+	te_voet = true
+	soort = "auto"
+	hoogte = 0
+	snelheid = Vector2.ZERO
+	op_dak = false
+	parachute = -1
+	perron = -1
+	klim = 0.0
+	klimt = false
+	hoek = PI / 2
+	match personage:
+		0:
+			pos = THUIS + Vector2(0, 20)
+			sloten["thuis"] = true
+			ga_binnen("home")
+		1:
+			pos = RHUIS + Vector2(0, 20)
+			sloten["rhuis"] = true
+			if ronnie_huis:
+				ga_binnen("rhome")
+			else:
+				melding.emit("Ronnie heeft nog geen huis. Dit huis staat te koop (€2000)!")
+		2:
+			pos = VILLA + Vector2(0, 20)
+			sloten["villa"] = true
+			ga_binnen("villa")
 
 
 # ------------------------------------------------------------------ telefoon
@@ -1127,6 +1180,69 @@ func _maak_missies() -> void:
 			return "Vlieg naar Ronnie en land naast hem" if not te_voet and soort == "heli" else "Pak een helikopter op de luchthaven"})
 
 
+## Nieuwe verhaalmissies van Baas Bram (16 t/m 20), na Het Drietal.
+func _maak_meer_missies() -> void:
+	MIS.append({"n": "Overval in het winkelcentrum", "r": 600, "lim": 300,
+		"d": "Bram heeft geld nodig. Ga Winkelcentrum De Turbo in, overval een winkel (druk op R) en raak daarna de politie kwijt.",
+		"setup": func(m): m.robs = 0,
+		"tick": func(m):
+			if m.robs == 0:
+				m_doel = WINKEL
+				return ""
+			m_doel = null
+			return "win" if gezocht == 0 and kamer == "" else "",
+		"txt": func(m): return "Overval een winkel in het winkelcentrum (R)" if m.robs == 0 else ("Ga naar buiten!" if kamer != "" else "Raak de politie kwijt (%d sterren)" % gezocht)})
+	MIS.append({"n": "Treinkoerier", "r": 450, "lim": 360,
+		"d": "Bram heeft een geheime envelop op station Zuid. Koop een kaartje bij een loket, neem de trein naar Zuid en loop de trap af.",
+		"setup": func(m): m.st = 0,
+		"tick": func(m):
+			var zuid: Dictionary = stations[3]
+			if m.st == 0:
+				m_doel = stations[station_nu].pos if trein_rit == null else stations[trein_rit.van].c
+				if trein_rit != null and trein_rit.naar == 3 and trein_rit.fase == "rit":
+					m.st = 1
+			elif m.st == 1:
+				m_doel = null
+				if trein_rit == null and perron == 3:
+					m.st = 2
+					melding.emit("Je hebt de envelop! Loop de trap af.")
+			else:
+				m_doel = zuid.trap
+				if perron < 0:
+					return "win"
+			return "",
+		"txt": func(m): return ["Neem de trein naar station Zuid", "In de trein naar Zuid...", "Loop de trap af"][m.st]})
+	MIS.append({"n": "Straaljager lenen", "r": 800, "lim": 360,
+		"d": "Bram wil een straaljager! Sluip de luchtmachtbasis op, steel een straaljager en land hem op de grote luchthaven. Pas op voor de bewakers.",
+		"setup": func(m): m.st = 0,
+		"tick": func(m):
+			var jet := not te_voet and soort == "vliegtuig" and auto_kleur == Stad.JET_KLEUR
+			var baan := Rect2(Vector2(Stad.LH_BAAN.position) * T, Vector2(Stad.LH_BAAN.size) * T)
+			if not jet:
+				m_doel = Vector2(Stad.BASIS.get_center()) * T
+				return ""
+			m_doel = baan.get_center()
+			if hoogte == 0 and baan.grow(T).has_point(pos) and snelheid.length() < 1.5:
+				return "win"
+			return "",
+		"txt": func(_m):
+			if te_voet or auto_kleur != Stad.JET_KLEUR: return "Steel een straaljager op de luchtmachtbasis"
+			return "Land op de baan van de grote luchthaven en stop" if hoogte > 0 or snelheid.length() >= 1.5 else "Geland!"})
+	MIS.append(_punten_klus("Supersprinter", 500, 90, "Hoe goed is je stamina? Ren te voet langs 6 vlaggen door de stad. Eet eerst iets, dan kun je langer rennen!",
+		"voet", "Vlag", func() -> Array:
+			var a := []
+			for k in 6:
+				a.append(_weg_plek_dichtbij())
+			return a, -1, false))
+	MIS.append({"n": "De grootste achtervolging", "r": 1500, "lim": 420,
+		"d": "Bram wil weten of jij de allerbeste bent. Je krijgt 5 sterren. Raak ze allemaal kwijt zonder gepakt te worden!",
+		"setup": func(_m): voeg_ster_toe(5),
+		"tick": func(_m):
+			m_doel = null
+			return "win" if gezocht == 0 else "",
+		"txt": func(_m): return "Raak de politie kwijt (%d sterren)" % gezocht})
+
+
 func _weg_plek_dichtbij() -> Vector2:
 	while true:
 		var p := _willekeurige_weg_plek()
@@ -1141,8 +1257,9 @@ func _weg_plek_dichtbij() -> Vector2:
 var LAND_MIS := {}
 
 ## Een klus waarbij je langs een rij punten moet: te voet ("voet"), met een auto ("auto") of vliegend ("lucht").
-func _punten_klus(naam: String, beloning: int, tijd: int, uitleg: String, wie: String, punt_naam: String, maak: Callable) -> Dictionary:
-	return {"n": naam, "r": beloning, "lim": tijd, "d": uitleg, "land": true,
+## `voor` = alleen voor dit personage (-1 = iedereen). `klus` = false voor een verhaalmissie van Bram.
+func _punten_klus(naam: String, beloning: int, tijd: int, uitleg: String, wie: String, punt_naam: String, maak: Callable, voor := -1, klus := true) -> Dictionary:
+	return {"n": naam, "r": beloning, "lim": tijd, "d": uitleg, "land": klus, "voor": voor,
 		"setup": func(m):
 			m.pts = maak.call()
 			m.k = 0
@@ -1174,6 +1291,19 @@ func _maak_land_missies() -> void:
 			"auto", "Adres", weg.bind(4)),
 		_punten_klus("Rondje om de torens", 450, 240, "Vlieg met een helikopter of vliegtuig door 5 ringen tussen de wolkenkrabbers. Die vind je op de luchthaven.",
 			"lucht", "Ring", _ringen),
+		_punten_klus("Spitsuur", 380, 150, "Iedereen wil tegelijk naar huis! Breng 5 mensen weg met een auto. Pas op voor de drukte.",
+			"auto", "Adres", weg.bind(5)),
+		_punten_klus("Hotdogs rondbrengen", 220, 120, "De hotdogkraam heeft het druk. Loop 4 hotdogs rond, ze moeten warm blijven!",
+			"voet", "Klant", func() -> Array: return [_weg_plek_dichtbij(), _weg_plek_dichtbij(), _weg_plek_dichtbij(), _weg_plek_dichtbij()]),
+		# Alleen voor Rappe Ronnie (hij woont hier)
+		_punten_klus("Ronnie: verhuisdozen", 500, 240, "Ronnie gaat verhuizen! Haal met een auto 3 dozen op en breng ze naar zijn huis.",
+			"auto", "Doos", func() -> Array: return [_weg_plek_ver_weg(), _weg_plek_ver_weg(), _weg_plek_ver_weg(), RHUIS], 1),
+		_punten_klus("Ronnie: de snelste van de stad", 450, 60, "Rappe Ronnie wil laten zien dat hij de snelste is. Ren langs 6 vlaggen. Gebruik spatie om te rennen!",
+			"voet", "Vlag", func() -> Array:
+				var a := []
+				for k in 6:
+					a.append(_weg_plek_dichtbij())
+				return a, 1),
 		_punten_klus("Stadspark-sprint", 200, 75, "Ren zo snel als je kunt langs 5 vlaggen in het grote stadspark.",
 			"voet", "Vlag", func() -> Array:
 				var a := []
@@ -1199,6 +1329,21 @@ func _maak_land_missies() -> void:
 					func(t: Vector2) -> Vector2: return (t + Vector2(0.5, 0.5)) * T)),
 		_punten_klus("Rondvlucht voor toeristen", 400, 240, "Toeristen willen het eiland van boven zien. Vlieg door 5 ringen.",
 			"lucht", "Ring", _ringen),
+		_punten_klus("Schelpen zoeken", 260, 150, "Zoek 6 mooie schelpen op het strand rond het eiland.",
+			"voet", "Schelp", func() -> Array:
+				var a := []
+				while a.size() < 6:
+					var t := Vector2i(randi_range(0, Stad.NX - 1), randi_range(0, Stad.NY - 1))
+					if stad.tegel(t.x, t.y) == Stad.ZAND and Vector2(t * T).distance_to(pos) < 40 * T:
+						a.append((Vector2(t) + Vector2(0.5, 0.5)) * T)
+				return a),
+		_punten_klus("Hotelbezorging", 330, 200, "De hotels hebben nieuwe handdoeken nodig. Breng ze met een auto naar 4 hotels.",
+			"auto", "Hotel", weg.bind(4)),
+		# Alleen voor Baas Bram (hij woont hier)
+		_punten_klus("Bram: feest in de villa", 600, 300, "Bram geeft een feest! Haal met een auto 3 gasten op en breng ze naar Villa Bram.",
+			"auto", "Gast", func() -> Array: return [_weg_plek_ver_weg(), _weg_plek_ver_weg(), _weg_plek_ver_weg(), VILLA], 2),
+		_punten_klus("Bram: de baas van de lucht", 650, 240, "Bram wil zijn eiland bekijken vanuit de lucht. Vlieg door 6 ringen.",
+			"lucht", "Ring", func() -> Array: return _ringen() + [_ringen()[0]], 2),
 	]
 
 
@@ -1396,7 +1541,13 @@ func laad(n: int) -> bool:
 		geparkeerd.append({"pos": HELIPLATFORMS[2], "hoek": -PI / 2, "type": "sedan", "kleur": auto_kleur, "soort": "heli", "hp": 100, "eigen": true})
 	verkenmodus = d.get("verkennen", verkenmodus)
 	ticket = int(d.get("ticket", -1))
-	if aankomst or not thuisland():
+	if naar_huis:
+		# Net van personage gewisseld: meteen in je eigen huis
+		naar_huis = false
+		aankomst = false
+		mijn_auto = null
+		_zet_thuis()
+	elif aankomst or not thuisland():
 		# Net geland (of een opgeslagen spel in het buitenland): je staat buiten bij de terminal
 		pos = TERMINAL + Vector2(-40, 0)
 		hoek = PI

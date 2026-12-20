@@ -177,10 +177,57 @@ func _bouw_kamer() -> void:
 				continue
 			_doos(kl, Rect2(x, RH - 34, 6, 6), MUUR_HOOG - 10, Color("#d1d5db"))
 		_doos(kl, Rect2(14, RH - 36, RW - 28, 10), 6, Color("#9ca3af"), MUUR_HOOG - 16)
+	if spel.kamer == "terminal" and spel.vd == 1:
+		_maak_gates(kl)
+	elif spel.kamer == "terminal" and spel.vd == 2:
+		_maak_vliegtuigdeur(kl)
 	var muren := MeshInstance3D.new()
 	muren.mesh = kl.commit()
 	muren.material_override = _kleur_mat
 	_kamer.add_child(muren)
+
+
+## Een bord tegen een muur met tekst. `richting` = de kant waar je het bord van voren ziet.
+func _muurbord(tekst: String, kleur: Color, plek: Vector3, richting: float, grootte := 40) -> void:
+	var l := Label3D.new()
+	l.text = tekst
+	l.font_size = grootte
+	l.outline_size = 8
+	l.modulate = kleur
+	l.pixel_size = 0.006
+	l.position = plek
+	l.rotation.y = richting
+	_kamer.add_child(l)
+
+
+## De gang met gates: in de achtermuur bij elke gate een poort met een bord erboven.
+func _maak_gates(kl: SurfaceTool) -> void:
+	for g in 3:
+		var gx: float = Spel.GATE_X[g]
+		var mijn: bool = g + 1 == spel.mijn_gate()
+		var y := MUUR_DIK
+		_doos(kl, Rect2(gx - 26, y, 52, 2), 46, Color("#111827"))                 # de opening (donker)
+		_doos(kl, Rect2(gx - 20, y + 1, 40, 2), 6, Color("#2f80ed"), 4)           # loopband in de poort
+		for x in [gx - 32, gx + 26]:
+			_doos(kl, Rect2(x, y, 6, 6), 50, Color("#9ca3af"))                   # deurposten
+		_doos(kl, Rect2(gx - 32, y, 64, 6), 4, Color("#9ca3af"), 46)               # bovenkant
+		var bordkleur := Color("#27ae60") if mijn else Color("#2f80ed")
+		_doos(kl, Rect2(gx - 44, y, 88, 3), 14, bordkleur, 49)                    # bord boven de poort
+		_muurbord("GATE %d" % (g + 1), Color.WHITE, _p3(Vector2(gx, y + 4), 59), 0.0, 44)
+		_muurbord(Stad.LANDEN[g].naam, Color("#ffd23f"), _p3(Vector2(gx, y + 4), 52), 0.0, 26)
+
+
+## Het eind van de slurf: de romp van het vliegtuig met een open deur, rechtop in de muur.
+func _maak_vliegtuigdeur(kl: SurfaceTool) -> void:
+	var x := RW - MUUR_DIK - 2
+	_doos(kl, Rect2(x, 150, 2, 122), MUUR_HOOG, Color("#eef2f7"))                 # witte romp
+	_doos(kl, Rect2(x - 1, 160, 2, 102), 6, Color("#2f80ed"), 30)                  # blauwe streep
+	_doos(kl, Rect2(x - 2, 186, 2, 48), 50, Color("#1f2937"))                      # de open deur (donker)
+	_doos(kl, Rect2(x - 3, 182, 3, 4), 54, Color("#d1d5db"))                       # deurpost
+	_doos(kl, Rect2(x - 3, 234, 3, 4), 54, Color("#d1d5db"))
+	_doos(kl, Rect2(x - 3, 182, 3, 56), 4, Color("#d1d5db"), 50)                   # bovenkant
+	_doos(kl, Rect2(x - 26, 186, 24, 48), 1, Color("#2f80ed"))                     # mat voor de deur
+	_muurbord("INSTAPPEN", Color.WHITE, _p3(Vector2(x - 4, 210), 58), -PI / 2, 34)
 
 
 ## Echte hoogte (in pixels) van elk meubel, in dezelfde volgorde als `vast` in spel_binnen.gd.
@@ -209,6 +256,8 @@ const HOOGTES := {
 	"bank 1": [30, 30],                      # rekken met goud
 	"fastfood 0": [26, 40, 8, 14, 14, 14, 14],  # toonbank, ijsmachine, ballenbak, vier tafels
 	"winkelcentrum 0": [64, 14, 10, 10, 30, 30],  # winkelpuien, fontein, bankjes, planten
+	"terminal 1": [64, 10, 10, 10],               # tussenmuur, wachtbankjes
+	"terminal 2": [64, 64],                       # de wanden van de slurf
 }
 
 

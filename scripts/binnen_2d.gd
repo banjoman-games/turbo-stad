@@ -806,9 +806,12 @@ func _vloer_terminal_1() -> void:
 		var gx: float = Spel.GATE_X[g]
 		var mijn: bool = g + 1 == spel.mijn_gate()
 		var kleur := "#27ae60" if mijn and fmod(t, 1.0) < 0.6 else "#2f80ed"
-		box(gx - 40, 34, 80, 26, kleur)
-		label("GATE %d" % (g + 1), gx, 47, "#ffffff", 12)
-		label(Stad.LANDEN[g].naam, gx, 58, "#ffd23f", 9)
+		if spel.besturing_3d:
+			R(gx - 26, 26, 52, 30, "#2f80ed")   # loper naar de poort (het bord hangt in 3D aan de muur)
+		else:
+			box(gx - 40, 26, 80, 26, kleur)
+			label("GATE %d" % (g + 1), gx, 39, "#ffffff", 12)
+			label(Stad.LANDEN[g].naam, gx, 50, "#ffd23f", 9)
 	for b in [Rect2(70, 130, 120, 16), Rect2(270, 130, 120, 16), Rect2(470, 130, 100, 16)]:
 		box(b.position.x, b.position.y, b.size.x, b.size.y, "#1f3f8f")
 		for x in range(int(b.position.x) + 4, int(b.end.x) - 14, 20):
@@ -839,9 +842,10 @@ func _vloer_terminal_2() -> void:
 	for x in range(50, int(RW) - 90, 70):
 		R(x, 150, 40, 10, "#9fd8ff")
 		R(x, 262, 40, 10, "#9fd8ff")
-	# Deur van het vliegtuig
-	box(RW - 60, 176, 34, 68, "#d1d5db"); R(RW - 56, 180, 26, 60, "#1f2937")
-	label("INSTAPPEN", RW - 43, 168, "#1d0f05", 10)
+	# Deur van het vliegtuig (in 3D staat hij rechtop in de muur, zie binnen_3d)
+	if not spel.besturing_3d:
+		box(RW - 60, 176, 34, 68, "#d1d5db"); R(RW - 56, 180, 26, 60, "#1f2937")
+		label("INSTAPPEN", RW - 43, 168, "#1d0f05", 10)
 	label("TURBO AIR · GATE %d" % spel.mijn_gate(), RW / 2 - 30, 140, "#ffffff", 14)
 
 
