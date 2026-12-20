@@ -1267,6 +1267,9 @@ func _maak_grond() -> void:
 	_water_mat.shader.code = WATER_SHADER
 	_water_mat.set_shader_parameter("midden", grootte / 2)
 	_water_mat.set_shader_parameter("kust", (grootte + Vector2.ONE * 28 * S) / 2)
+	if Stad.land == 2:  # Palmeiland: tropisch blauwe zee
+		_water_mat.set_shader_parameter("diep", Color("#0a8fb0"))
+		_water_mat.set_shader_parameter("ondiep", Color("#35d4cf"))
 	_vlak(Vector2(3000, 3000), Vector3(grootte.x / 2, -0.15, grootte.y / 2), _water_mat)
 
 

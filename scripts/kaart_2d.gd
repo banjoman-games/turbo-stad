@@ -34,6 +34,8 @@ const WATER_SHADER := """
 shader_type canvas_item;
 
 uniform float nacht = 0.0;
+uniform vec3 ondiep = vec3(0.41, 0.71, 0.9);   // kleur bij de kust
+uniform vec3 diep = vec3(0.086, 0.31, 0.525);  // kleur ver op zee
 uniform vec4 land = vec4(0.0, 0.0, 5040.0, 5040.0);  // x0, y0, x1, y1 van de stad (pixels)
 
 varying vec2 w;
@@ -58,7 +60,7 @@ void fragment() {
 	float t = TIME;
 	vec2 q = max(land.xy - w, w - land.zw);
 	float d = length(max(q, vec2(0.0)));  // afstand tot de kust (0 = in de stad, bv. een vijver)
-	vec3 c = mix(vec3(0.41, 0.71, 0.9), vec3(0.086, 0.31, 0.525), smoothstep(0.0, 800.0, d));
+	vec3 c = mix(ondiep, diep, smoothstep(0.0, 800.0, d));
 	// Golfjes: twee sinusgolven die door elkaar heen lopen, wat verstoord met ruis
 	float g = sin(w.x * 0.021 + t * 1.1 + sin(w.y * 0.013) * 2.0) * sin(w.y * 0.017 - t * 0.8 + sin(w.x * 0.011) * 2.0);
 	c += vec3(0.06, 0.08, 0.09) * g * (0.6 + 0.4 * ruis(w * 0.01 + t * 0.05));
@@ -90,6 +92,9 @@ func _ready() -> void:
 	_water_mat.shader = Shader.new()
 	_water_mat.shader.code = WATER_SHADER
 	_water_mat.set_shader_parameter("land", Vector4(0, 0, NX * T, NY * T))
+	if Stad.land == 2:  # Palmeiland: tropisch blauwe zee
+		_water_mat.set_shader_parameter("ondiep", Vector3(0.3, 0.88, 0.85))
+		_water_mat.set_shader_parameter("diep", Vector3(0.0, 0.55, 0.72))
 	var water := Node2D.new()
 	water.name = "Water"
 	water.material = _water_mat
