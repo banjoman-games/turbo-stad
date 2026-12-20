@@ -47,6 +47,7 @@ func _init() -> void:
 	super()
 	_maak_baan()
 	_maak_missies()
+	_maak_land_missies()
 
 
 # ------------------------------------------------------------------ hoofdlus
@@ -111,10 +112,14 @@ func _physics_process(_delta: float) -> void:
 		if _deur("hangar_auto", HANGAR, 34, 70):
 			koop_vliegtuig()
 	_pak_munten()
+	_garages_tik()
+	_missie_tik()
 	if not thuisland():
+		# Klussenbord bij de luchthaven: missies om geld te verdienen in dit land
+		if missie == null and not vliegend() and _deur("landbord", LAND_BORD, 30, 70):
+			paneel.emit("landmissie")
 		_werk_hint_bij()
 		return
-	_garages_tik()
 	if not te_voet and not is_lucht(soort):
 		if _deur("garage", GARAGE, 34, 70):
 			paneel.emit("garage")
@@ -124,7 +129,6 @@ func _physics_process(_delta: float) -> void:
 				melding.emit("Stap uit (E) en loop naar binnen")
 		elif pos.distance_to(WINKEL) > 90 and pos.distance_to(THUIS) > 90:
 			sloten["deur_hint"] = false
-	_missie_tik()
 	_race_tik()
 	_taxi_tik()
 	if not te_voet and not is_lucht(soort) and race == null and (missie == null or missie.has("raceWin")):
@@ -195,13 +199,19 @@ func deuren() -> Array:
 	if not _deuren.is_empty():
 		return _deuren
 	var lijst := [[THUIS, "#7a3b2b", "deur"], [WINKEL, "#a21caf", "dubbel"], [ZIEKENHUIS, "#e8412c", "dubbel"],
-		[GARAGE, "#0e7490", "garage"], [GYM, "#ff9f1c", "dubbel"], [BANK, "#14532d", "dubbel"], [VILLA, "#111827", "dubbel"],
-		[RHUIS, "#c2410c", "deur"], [GEVANGENIS_DEUR, "#4b5563", "dubbel"], [HANGAR, "#6b4a2a", "hangar"],
+		[GARAGE, "#0e7490", "garage"], [GYM, "#ff9f1c", "dubbel"], [BANK, "#14532d", "dubbel"], [GEVANGENIS_DEUR, "#4b5563", "dubbel"], [HANGAR, "#6b4a2a", "hangar"],
 		[TERMINAL, "#2f80ed", "dubbel"], [DEPOT, "#ff8a1f", "garage"]]
 	for h in INBRAAK_HUIZEN:
 		lijst.append([h, "#5b3a29", "deur"])
 	if not thuisland():
 		lijst = [[HANGAR, "#6b4a2a", "hangar"], [TERMINAL, "#2f80ed", "dubbel"]]
+	if Stad.land == Stad.VILLA_LAND:
+		lijst.append([VILLA, "#111827", "dubbel"])
+	if Stad.land == Stad.RHUIS_LAND:
+		lijst.append([RHUIS, "#c2410c", "deur"])
+	for g in garages:
+		if g.land == Stad.land and g.land != 0:
+			lijst.append([g.pos, "#4b5563", "garage"])
 	var breedtes := {"deur": 22.0, "dubbel": 36.0, "garage": 48.0, "hangar": 90.0}
 	for d in lijst:
 		var p: Vector2 = d[0]
@@ -250,6 +260,27 @@ func _check_deuren() -> void:
 			melding.emit("Eerst je missie of race afmaken!")
 		else:
 			ga_binnen("terminal")
+	# Villa Bram (Palmeiland) en het huis van Ronnie (Megastad)
+	if Stad.land == Stad.VILLA_LAND and _deur("villa", VILLA, 32, 60):
+		if personage == 2 or missie_mag_huizen():
+			ga_binnen("villa")
+		else:
+			melding.emit("Alleen Baas Bram heeft de sleutel van deze villa")
+	if Stad.land == Stad.RHUIS_LAND and _deur("rhuis", RHUIS, 32, 60):
+		if ronnie_huis:
+			if personage == 1 or missie_mag_huizen():
+				ga_binnen("rhome")
+			else:
+				melding.emit("Dit is het huis van Rappe Ronnie")
+		elif personage != 1:
+			melding.emit("Dit huis staat te koop. Misschien iets voor Ronnie?")
+		elif geld >= 2000:
+			geld -= 2000
+			ronnie_huis = true
+			melding.emit("Gefeliciteerd Ronnie, je hebt een eigen huis! (-€2000)")
+			opslaan()
+		else:
+			melding.emit("Dit huis kost €2000. Ronnie heeft €%d op zak." % geld)
 	if not thuisland():
 		return
 	if _deur("thuis", THUIS, 32, 50):
@@ -274,26 +305,6 @@ func _check_deuren() -> void:
 				begin_inbraak(i)
 	if _deur("bank", BANK, 30, 60):
 		ga_binnen("bank")
-	if _deur("villa", VILLA, 32, 60):
-		if personage == 2 or missie_mag_huizen():
-			ga_binnen("villa")
-		else:
-			melding.emit("Alleen Baas Bram heeft de sleutel van deze villa")
-	if _deur("rhuis", RHUIS, 32, 60):
-		if ronnie_huis:
-			if personage == 1 or missie_mag_huizen():
-				ga_binnen("rhome")
-			else:
-				melding.emit("Dit is het huis van Rappe Ronnie")
-		elif personage != 1:
-			melding.emit("Dit huis staat te koop. Misschien iets voor Ronnie?")
-		elif geld >= 2000:
-			geld -= 2000
-			ronnie_huis = true
-			melding.emit("Gefeliciteerd Ronnie, je hebt een eigen huis! (-€2000)")
-			opslaan()
-		else:
-			melding.emit("Dit huis kost €2000. Ronnie heeft €%d op zak." % geld)
 	if _deur("winkel", WINKEL, 32, 50):
 		ga_binnen("winkelcentrum")
 
@@ -1016,13 +1027,13 @@ func _maak_missies() -> void:
 			m_doel = null
 			return "win" if m.roof else "",
 		"txt": func(_m): return "Spring met je parachute op een dak" if voorraad.para > 0 else "Koop eerst een parachute in de winkel"})
-	MIS.append({"n": "Een bus voor Bram", "r": 700, "lim": 420, "d": "Bram wil een eigen bus voor zijn bedrijf. Steel een lange rode bus uit het verkeer en breng hem naar zijn villa.",
+	MIS.append({"n": "Een bus voor Bram", "r": 700, "lim": 420, "d": "Bram wil een eigen bus voor zijn bedrijf. Steel een lange rode bus uit het verkeer en breng hem naar zijn missiebord.",
 		"setup": func(_m): pass,
 		"tick": func(_m):
 			var in_bus := not te_voet and soort == "auto" and auto_type == "bus"
-			m_doel = VILLA if in_bus else null
-			return "win" if in_bus and VILLA.distance_to(pos) < 60 else "",
-		"txt": func(_m): return "Breng de bus naar Villa Bram" if not te_voet and auto_type == "bus" else "Steel een rode bus"})
+			m_doel = MISSIEBORD if in_bus else null
+			return "win" if in_bus and MISSIEBORD.distance_to(pos) < 60 else "",
+		"txt": func(_m): return "Breng de bus naar het missiebord van Bram" if not te_voet and auto_type == "bus" else "Steel een rode bus"})
 	MIS.append({"n": "De grote bankkluis", "houses": true, "r": 1000, "lim": 420,
 		"d": "De grootste klus van allemaal: ga de Turbo Bank in, kraak de kluis (druk steeds op E), pak 3 geldzakken en ontsnap. Het alarm gaat meteen af, dus wees snel!",
 		"setup": func(m):
@@ -1122,6 +1133,78 @@ func _weg_plek_dichtbij() -> Vector2:
 
 
 ## Welke missie is de volgende (of null als je ze allemaal hebt gedaan)?
+## Klussen in Megastad (1) en op Palmeiland (2). Die kun je zo vaak doen als je wilt.
+var LAND_MIS := {}
+
+## Een klus waarbij je langs een rij punten moet: te voet ("voet"), met een auto ("auto") of vliegend ("lucht").
+func _punten_klus(naam: String, beloning: int, tijd: int, uitleg: String, wie: String, punt_naam: String, maak: Callable) -> Dictionary:
+	return {"n": naam, "r": beloning, "lim": tijd, "d": uitleg, "land": true,
+		"setup": func(m):
+			m.pts = maak.call()
+			m.k = 0
+			m.ring = wie == "lucht",
+		"tick": func(m):
+			m_doel = m.pts[m.k]
+			var goed := te_voet if wie == "voet" else ((not te_voet and soort == "auto") if wie == "auto" else (not te_voet and is_lucht(soort) and hoogte > 0.5))
+			if goed and m_doel.distance_to(pos) < (55.0 if wie == "lucht" else 44.0):
+				m.k += 1
+				geluid.emit("munt")
+				melding.emit("%s %d/%d" % [punt_naam, m.k, m.pts.size()])
+				if m.k == m.pts.size():
+					return "win"
+			return "",
+		"txt": func(m):
+			var hint := {"voet": "Stap uit en loop! ", "auto": "Pak een auto! ", "lucht": "Pak een vliegtuig of helikopter! "}
+			var goed := te_voet if wie == "voet" else ((not te_voet and soort == "auto") if wie == "auto" else (not te_voet and is_lucht(soort)))
+			return ("" if goed else hint[wie]) + "%s %d van %d" % [punt_naam, m.k + 1, m.pts.size()]}
+
+
+func _maak_land_missies() -> void:
+	var weg := func(n: int) -> Array:
+		var a := []
+		for i in n:
+			a.append(_weg_plek_ver_weg())
+		return a
+	LAND_MIS[1] = [
+		_punten_klus("Koerier tussen de torens", 300, 200, "Een groot kantoor heeft haast: breng 4 pakketjes rond met een auto. Volg de pijl!",
+			"auto", "Adres", weg.bind(4)),
+		_punten_klus("Rondje om de torens", 450, 240, "Vlieg met een helikopter of vliegtuig door 5 ringen tussen de wolkenkrabbers. Die vind je op de luchthaven.",
+			"lucht", "Ring", _ringen),
+		_punten_klus("Stadspark-sprint", 200, 75, "Ren zo snel als je kunt langs 5 vlaggen in het grote stadspark.",
+			"voet", "Vlag", func() -> Array:
+				var a := []
+				var r := Rect2(51 * T, 35 * T, 19 * T, 19 * T)  # het grote stadspark
+				for i in 5:
+					a.append(r.position + Vector2(randf(), randf()) * r.size)
+				return a),
+	]
+	LAND_MIS[2] = [
+		_punten_klus("Kokosnoten rapen", 250, 150, "Bram wil verse kokosmelk in zijn villa. Raap 6 kokosnoten onder de palmbomen.",
+			"voet", "Kokosnoot", func() -> Array:
+				var bomen := []
+				for park in stad.parken:
+					bomen.append_array(park.bomen)
+				bomen.shuffle()
+				var a := []
+				for b in bomen.slice(0, 6):
+					a.append(Vector2(b[0], b[1]) + Vector2(14, 10))
+				return a),
+		_punten_klus("Strandrace", 350, 150, "Race met een auto over het strand rond het hele eiland, langs 6 vlaggen.",
+			"auto", "Vlag", func() -> Array:
+				return [Vector2(10, 2), Vector2(60, 2), Vector2(100, 2), Vector2(127, 60), Vector2(70, 87), Vector2(2, 45)].map(
+					func(t: Vector2) -> Vector2: return (t + Vector2(0.5, 0.5)) * T)),
+		_punten_klus("Rondvlucht voor toeristen", 400, 240, "Toeristen willen het eiland van boven zien. Vlieg door 5 ringen.",
+			"lucht", "Ring", _ringen),
+	]
+
+
+func start_land_missie(i: int) -> void:
+	var M: Dictionary = LAND_MIS[Stad.land][i]
+	missie = {"M": M, "t": M.lim * 60}
+	M.setup.call(missie)
+	melding.emit("Klus: " + M.n)
+
+
 func volgende_missie():
 	return MIS[missies_klaar] if missies_klaar < MIS.size() else null
 
@@ -1145,6 +1228,14 @@ func _missie_tik() -> void:
 		return
 	missie.t -= 1
 	var r: String = missie.M.tick.call(missie)
+	if r == "win" and missie.M.get("land", false):
+		geld += missie.M.r
+		melding.emit("Klus gelukt! +€%d" % missie.M.r)
+		geluid.emit("pakket")
+		missie = null
+		m_doel = null
+		opslaan()
+		return
 	if r == "win":
 		var beloning: int = missie.M.r
 		geld += beloning

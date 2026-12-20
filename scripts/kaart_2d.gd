@@ -490,6 +490,26 @@ func _teken_oost_gebouw(ci: CanvasItem, e: Dictionary) -> void:
 			ci.draw_rect(Rect2(r.get_center() + Vector2(-30, -28), Vector2(60, 7)), Color("#7a3b2b"))
 			ci.draw_rect(Rect2(r.get_center() + Vector2(-30, -21), Vector2(60, 4)), Color("#4fae55"))
 			_tekst(ci, Vector2(r.position.x, r.get_center().y + 40), r.size.x, "TURBO BURGER", 22, Color("#ffd23f"))
+		"villa":
+			# Witte villa met een plat dak, en rechts een zwembad met ligbedjes
+			var huis := Rect2(r.position, Vector2(r.size.x * 0.62, r.size.y))
+			ci.draw_rect(huis, kleur)
+			ci.draw_rect(huis.grow(-10), kleur.darkened(0.06))
+			ci.draw_rect(huis, Color("#9ca3af"), false, 3)
+			var bad := Rect2(r.position.x + r.size.x * 0.66, r.position.y + 30, r.size.x * 0.3, r.size.y - 60)
+			ci.draw_rect(bad.grow(6), Color("#e9e4d8"))
+			ci.draw_rect(bad, Color("#38bdf8"))
+			ci.draw_rect(bad.grow(-6), Color("#7dd3fc"))
+			for k in 3:
+				ci.draw_rect(Rect2(bad.position.x + 4 + k * 18, bad.end.y + 10, 12, 26), Color("#ff7ab0") if k % 2 else Color("#ffd23f"))
+			_tekst(ci, Vector2(huis.position.x, huis.get_center().y + 10), huis.size.x, "VILLA BRAM", 20, Color("#111827"))
+		"rhuis":
+			var dk: Color = e.dak
+			ci.draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y / 2)), dk.lightened(0.15))
+			ci.draw_rect(Rect2(r.position + Vector2(0, r.size.y / 2), Vector2(r.size.x, r.size.y / 2)), dk.darkened(0.15))
+			ci.draw_rect(Rect2(r.position + Vector2(r.size.x * 0.7, 20), Vector2(18, 18)), Color("#5b3a29"))  # schoorsteen
+			ci.draw_rect(r, dk.darkened(0.4), false, 3)
+			_tekst(ci, Vector2(r.position.x, r.get_center().y + 10), r.size.x, "HUIS VAN RONNIE", 18)
 		"terminal":
 			ci.draw_rect(r, Color("#d9dee3"))
 			for y in range(int(r.position.y) + 20, int(r.end.y) - 20, 60):
@@ -565,6 +585,11 @@ func _teken_extra(ci: CanvasItem) -> void:
 	ci.draw_rect(Rect2(toren + Vector2(7, 7), Vector2(30, 30)), Color("#5df2ff"))
 	ci.draw_rect(Rect2(toren, Vector2(44, 44)), Color("#1d0f05"), false, 3)
 	if not Spel.thuisland():
+		# Klussenbord tegenover de terminal
+		var kb := Spel.LAND_BORD + Vector2(-20, -50)
+		ci.draw_rect(Rect2(kb + Vector2(4, 4), Vector2(40, 26)), Color(0, 0, 0, 0.3))
+		ci.draw_rect(Rect2(kb, Vector2(40, 26)), Color("#8a5a3a"))
+		ci.draw_rect(Rect2(kb + Vector2(4, 4), Vector2(32, 18)), Color("#f5e6c8"))
 		return
 	# Steigers naar het eiland
 	ci.draw_rect(Rect2(Spel.STEIGER.x - T * 1.4, Spel.STEIGER.y - 12, T * 1.2, 24), Color("#8a5a3a"))

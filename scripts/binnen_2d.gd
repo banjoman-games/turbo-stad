@@ -276,6 +276,8 @@ func _teken_speler_en_teksten() -> void:
 		var w2 := ThemeDB.fallback_font.get_string_size(spel.toast, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 30
 		R(RW / 2 - w2 / 2, RH + 12, w2, 36, "#000c")
 		label(spel.toast, RW / 2, RH + 30, "#ffd23f", 20)
+	if spel.kamer == "cabine" and spel.raam_kijken and spel.vlucht_t >= 0:
+		_teken_raam(Rect2(RW / 2 - 200, 40, 400, 290))
 
 
 ## 3D: de teksten over het beeld heen (in schermcoördinaten).
@@ -312,6 +314,9 @@ func _teken_ui_3d() -> void:
 		var w2 := ThemeDB.fallback_font.get_string_size(spel.toast, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 30
 		R(scherm.x / 2 - w2 / 2, scherm.y - 150, w2, 36, "#000c")
 		label(spel.toast, scherm.x / 2, scherm.y - 132, "#ffd23f", 20)
+	if spel.kamer == "cabine" and spel.raam_kijken and spel.vlucht_t >= 0:
+		var maat := Vector2(minf(560, scherm.x - 80), minf(380, scherm.y - 260))
+		_teken_raam(Rect2((scherm - maat) / 2 - Vector2(0, 30), maat))
 
 
 func _teken_gevangenen() -> void:
@@ -770,36 +775,121 @@ func _vloer_terminal_0() -> void:
 	R(614 - 40, 60, 40, 6, "#9ca3af")
 
 
-## De cabine van het vliegtuig: rijen stoelen, ramen langs de zijkant en wolken die voorbij schuiven.
+## De cabine van het vliegtuig: 3-4-3 stoelen, twee gangpaden, raampjes langs de kant.
+## Op de bezette stoelen zitten medepassagiers; jouw stoel is geel.
 func _vloer_cabine_0() -> void:
 	var RW := Spel.RW
 	var RH := Spel.RH
-	var t := Time.get_ticks_msec() / 1000.0
 	var vliegen: bool = spel.vlucht_t >= 0
 	R(0, 0, RW, RH, "#e5e7eb")
-	R(250, 0, 140, RH, "#2f80ed")   # blauwe loper in het gangpad
-	R(256, 0, 128, RH, "#3b82f6")
-	# Ramen langs beide kanten, met wolken (die bewegen als we vliegen)
-	for kant in [0.0, RW - 26]:
-		for y in range(40, int(RH) - 40, 80):
-			R(kant + 4, y, 18, 40, "#9fd8ff" if vliegen else "#cbd5e1")
-			if vliegen:
-				var wy := fmod(y + t * 120.0, 40.0)
-				E(kant + 13, y + wy, 7, 4, "#ffffff")
-	# Stoelen: drie rijen links, drie rechts
-	var stoel := func(x: float, y: float, w: float) -> void:
-		var n := int(w / 60)
-		for k in n:
-			box(x + k * 60, y, 56, 40, "#1f3f8f")
-			R(x + k * 60 + 4, y + 2, 48, 8, "#2f80ed")
-	for y in [40.0, 120.0, 200.0]:
-		stoel.call(60, y, 180)
-		stoel.call(400 if y < 200 else 440, y, 180 if y < 200 else 140)
-	# Jouw stoel (12A) is nog vrij
-	box(400, 200, 36, 40, "#ffd23f")
-	label("12A", 418, 250, "#1d0f05", 12)
-	if vliegen:
+	for x in [154.0, 402.0]:  # blauwe loper in de gangpaden
+		R(x + 4, 0, 74, RH, "#2f80ed")
+		R(x + 8, 0, 66, RH, "#3b82f6")
+	for rij in Spel.STOEL_RIJEN:
+		var y: float = 40 + (rij - 10) * 70
+		for kant in [4.0, RW - 22]:  # raampjes
+			R(kant, y + 2, 18, 28, "#7dd3fc" if vliegen else "#cbd5e1")
+			SR(kant, y + 2, 18, 28, "#6b7280", 2)
+		label(str(rij), 200, y + 22, "#1e3a5f", 12)
+	var haar := ["#3a2a1a", "#1d0f05", "#e6c27a", "#9ca3af", "#b45309"]
+	var shirt := ["#e8412c", "#27ae60", "#ffd23f", "#9b51e0", "#f2994a", "#56ccf2"]
+	for c in spel.alle_stoelen():
+		var r: Rect2 = spel.stoel_rect(c)
+		var mijn: bool = c == spel.stoel
+		box(r.position.x, r.position.y, r.size.x, r.size.y, "#ffd23f" if mijn else "#1f3f8f")
+		R(r.position.x + 4, r.position.y + 2, r.size.x - 8, 7, "#ffe680" if mijn else "#2f80ed")  # hoofdsteun
+		if c in spel.bezet:
+			var z: int = str(c).hash()
+			C(r.get_center().x, r.get_center().y + 4, 11, shirt[absi(z) % shirt.size()])
+			C(r.get_center().x, r.get_center().y - 2, 7, "#f2c9a0")
+			C(r.get_center().x, r.get_center().y - 5, 7, haar[absi(z / 7) % haar.size()])
+	if not vliegen:
+		label(spel.stoel, spel.stoel_rect(spel.stoel).get_center().x, spel.stoel_rect(spel.stoel).end.y + 12, "#1d0f05", 12)
+	else:
 		var deel := float(spel.vlucht_t) / Spel.VLUCHT_DUUR
-		R(RW / 2 - 150, RH - 46, 300, 16, "#000c")
-		R(RW / 2 - 148, RH - 44, 296 * deel, 12, "#7dff8a")
-		label("✈ " + Stad.LANDEN[maxi(spel.ticket, 0)].naam, RW / 2, RH - 52, "#1d0f05", 13)
+		R(RW / 2 - 150, RH - 30, 300, 16, "#000c")
+		R(RW / 2 - 148, RH - 28, 296 * deel, 12, "#7dff8a")
+		label("✈ " + Stad.LANDEN[maxi(spel.ticket, 0)].naam, RW / 2, RH - 36, "#1d0f05", 13)
+
+
+## Het uitzicht uit het raampje tijdens de vlucht: opstijgen boven het land waar je vandaan komt,
+## boven de wolken vliegen, en landen in het nieuwe land. `r` is het raam in schermcoördinaten.
+func _teken_raam(r: Rect2) -> void:
+	var deel := clampf(float(spel.vlucht_t) / Spel.VLUCHT_DUUR, 0, 1)
+	var t := float(spel.vlucht_t)
+	var nacht := spel.donker() > 0.5
+	# Hoe hoog vliegen we (0 = op de grond, 1 = boven de wolken)?
+	var hoog := smoothstep(0.0, 0.2, deel) * (1.0 - smoothstep(0.8, 1.0, deel))
+	_doel.draw_rect(r.grow(16), Color("#cbd5e1"))   # de wand van het vliegtuig
+	# Lucht: van boven donkerder naar de horizon lichter
+	var boven := Color("#0b1530") if nacht else Color("#2f6fd6")
+	var onder := Color("#26365e") if nacht else Color("#bfe3fa")
+	for k in 12:
+		var y := r.position.y + r.size.y * k / 12.0
+		_doel.draw_rect(Rect2(r.position.x, y, r.size.x, r.size.y / 12.0 + 1), boven.lerp(onder, k / 11.0))
+	if nacht:
+		for k in 25:
+			var sx := fmod(k * 97.3 + t * 0.05, r.size.x)
+			_doel.draw_circle(r.position + Vector2(sx, fmod(k * 41.7, r.size.y * 0.5)), 1.2, Color(1, 1, 1, 0.8))
+	else:
+		_doel.draw_circle(r.position + Vector2(r.size.x * 0.8, r.size.y * 0.18), 16, Color("#fff3b0"))
+	# Horizon: dichter bij de grond = hoger in het raam
+	var horizon := r.position.y + r.size.y * lerpf(0.45, 0.62, hoog)
+	var land := Stad.land if deel < 0.5 else maxi(spel.ticket, 0)
+	var grond := r.end.y - horizon
+	var snel := lerpf(6.0, 1.2, hoog)   # dichtbij de grond schuift alles sneller voorbij
+	var schaal := lerpf(1.0, 0.25, hoog)
+	match land:
+		2:  # Palmeiland: turquoise zee, wit strand en palmen
+			_doel.draw_rect(Rect2(r.position.x, horizon, r.size.x, grond), Color("#2ec4c4"))
+			_doel.draw_rect(Rect2(r.position.x, horizon + grond * 0.45, r.size.x, grond * 0.55), Color("#f0d9a0"))
+			for k in 8:
+				var x := r.position.x + fposmod(k * 83.0 - t * snel, r.size.x + 40) - 20
+				var py := horizon + grond * 0.6
+				_doel.draw_line(Vector2(x, py), Vector2(x + 3, py - 26 * schaal), Color("#8a6a45"), 3)
+				_doel.draw_circle(Vector2(x + 3, py - 26 * schaal), 10 * schaal, Color("#2f9a4a"))
+		1:  # Megastad: hoge torens tegen de horizon
+			_doel.draw_rect(Rect2(r.position.x, horizon, r.size.x, grond), Color("#6b7280"))
+			for k in 14:
+				var x := r.position.x + fposmod(k * 47.0 - t * snel * 0.6, r.size.x + 40) - 20
+				var h := (60.0 + fmod(k * 53.0, 90.0)) * schaal
+				_doel.draw_rect(Rect2(x, horizon - h, 30 * schaal + 8, h + 4), Color("#4a6a8a").lerp(Color("#8ab4d4"), fmod(k * 0.37, 1.0)))
+				if nacht:
+					for w in 4:
+						_doel.draw_rect(Rect2(x + 4, horizon - h + 6 + w * 12 * schaal, 4, 3), Color("#ffe680"))
+		_:  # Turbo Stad: gekleurde daken en groene parken
+			_doel.draw_rect(Rect2(r.position.x, horizon, r.size.x, grond), Color("#5fb35a"))
+			for k in 16:
+				var x := r.position.x + fposmod(k * 41.0 - t * snel, r.size.x + 40) - 20
+				var y := horizon + grond * (0.2 + fmod(k * 0.31, 0.7))
+				_doel.draw_rect(Rect2(x, y, 26 * schaal + 4, 18 * schaal + 3), Color(Stad.BLOK_KLEUREN[k % Stad.BLOK_KLEUREN.size()]))
+	# Wolken: onder ons als we hoog vliegen, anders erboven
+	var wolk_y := lerpf(r.position.y + r.size.y * 0.2, horizon + grond * 0.3, hoog)
+	var wolk_kleur := Color(0.75, 0.78, 0.85, 0.9) if nacht else Color(1, 1, 1, 0.95)
+	for k in 7:
+		var x := r.position.x + fposmod(k * 71.0 - t * 2.2, r.size.x + 120) - 60
+		var y := wolk_y + fmod(k * 37.0, 50.0) * hoog
+		_doel.draw_colored_polygon(Teken.ellips(Vector2(x, y), Vector2(46, 14), 16), wolk_kleur)
+		_doel.draw_colored_polygon(Teken.ellips(Vector2(x + 22, y - 8), Vector2(26, 12), 16), wolk_kleur)
+	# Boven de wolken: een dichte wolkenlaag onder ons
+	if hoog > 0.6:
+		var a := (hoog - 0.6) / 0.4
+		_doel.draw_rect(Rect2(r.position.x, horizon + grond * 0.35, r.size.x, grond * 0.65), Color(wolk_kleur, 0.85 * a))
+	# De vleugel (rechtsonder) met een knipperlichtje
+	var v := r.end
+	_doel.draw_colored_polygon(PackedVector2Array([v + Vector2(-r.size.x * 0.75, -r.size.y * 0.18), v + Vector2(-r.size.x * 0.2, -r.size.y * 0.3),
+		v + Vector2(0, -r.size.y * 0.26), v + Vector2(0, 0), v + Vector2(-r.size.x * 0.65, 0)]), Color("#c9d2dc"))
+	if int(t / 20) % 3 == 0:
+		_doel.draw_circle(v + Vector2(-r.size.x * 0.2, -r.size.y * 0.29), 4, Color("#ff3030"))
+	# Raamkozijn met ronde hoeken
+	var kader := StyleBoxFlat.new()
+	kader.draw_center = false
+	kader.border_color = Color("#e5e7eb")
+	kader.set_border_width_all(18)
+	kader.set_corner_radius_all(48)
+	kader.expand_margin_left = 6
+	kader.expand_margin_right = 6
+	kader.expand_margin_top = 6
+	kader.expand_margin_bottom = 6
+	_doel.draw_style_box(kader, r)
+	Teken.tekst(_doel, Vector2(r.get_center().x, r.end.y + 34), "E: stoppen met kijken", 16, Color.WHITE)

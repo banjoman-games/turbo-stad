@@ -32,7 +32,14 @@ var controle := 0
 var vlucht_t := -1           ## tikken sinds je in het vliegtuig op je stoel zit (-1 = je zit nog niet)
 const VLUCHT_DUUR := 9 * 60
 const TERMINAL_POORTJE := Rect2(356, 170, 84, 16)   ## dicht tot je door de beveiliging bent
-const STOEL := Vector2(420, 220)                    ## jouw stoel in de cabine
+## Stoelen in de cabine: rijen 10 t/m 14, letters A-C | D-G | H-K (3-4-3). A en K zitten bij het raam.
+const STOEL_LETTERS := ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K"]
+const STOEL_X := [30, 72, 114, 236, 278, 320, 362, 484, 526, 568]
+const STOEL_RIJEN := [10, 11, 12, 13, 14]
+const STOEL_MAAT := Vector2(40, 32)
+var stoel := "12A"          ## jouw stoel (gekozen bij het boeken)
+var bezet: Array = []       ## stoelen waar al iemand zit
+var raam_kijken := false    ## kijk je nu uit het raampje?
 const CENTRUM_DEUREN := {"shop": 120.0, "rcshop": 320.0, "fastfood": 520.0}   ## x van elke winkeldeur in de hal
 var kloop := 0.0
 var toast := ""              ## tekstje onder de kamer
@@ -797,8 +804,9 @@ func _maak_kamers() -> void:
 					if controle < 2:
 						zeg("Laat eerst je paspoort zien bij de paspoortcontrole.")
 					else:
+						_maak_cabine()
 						ga_binnen("cabine")
-						zeg("Welkom aan boord van Turbo Air! Zoek stoel 12A (bij het raam) en ga zitten.")},
+						zeg("Welkom aan boord van Turbo Air! Zoek stoel %s en ga zitten." % stoel)},
 				{"p": Vector2(115, 110), "t": "Taxfree: snoep kopen (€5)", "f": func():
 					if geld < 5:
 						zeg("Je hebt niet genoeg geld.")
@@ -810,17 +818,13 @@ func _maak_kamers() -> void:
 
 	kamers.cabine = {"stijl": "tile", "muur": "#cbd5e1", "geen_trap": true, "floors": [
 		{"naam": func(): return "Turbo Air · vlucht naar " + Stad.LANDEN[maxi(ticket, 0)].naam,
-			"vast": [_r(60, 40, 180, 40), _r(60, 120, 180, 40), _r(60, 200, 180, 40), _r(400, 40, 180, 40),
-				_r(400, 120, 180, 40), _r(440, 200, 140, 40)],
-			"plekken": [{"p": STOEL, "t": "Stoel 12A: gaan zitten", "f": func():
-				if vlucht_t < 0:
-					vlucht_t = 0}]},
+			"vast": [], "plekken": []},
 	]}
 
 ## Op je stoel in het vliegtuig: opstijgen, vliegen en landen. Daarna ben je in het andere land.
 func _vlucht_tik() -> void:
 	vlucht_t += 1
-	kpos = STOEL
+	kpos = stoel_plek(stoel)
 	khoek = -PI / 2
 	spel_min += 0.5  # tijdens de vlucht gaat de tijd sneller
 	if toast_t > 0:
@@ -834,10 +838,65 @@ func _vlucht_tik() -> void:
 	if vlucht_t >= VLUCHT_DUUR:
 		var naar := ticket
 		vlucht_t = -1
+		raam_kijken = false
 		call("reis_naar", naar)
 
 
-func koop_ticket(n: int) -> void:
+func stoel_rect(code: String) -> Rect2:
+	var rij := int(code.left(-1))
+	var letter := code.right(1)
+	return Rect2(Vector2(STOEL_X[STOEL_LETTERS.find(letter)], 40 + (rij - 10) * 70), STOEL_MAAT)
+
+
+func stoel_plek(code: String) -> Vector2:
+	return stoel_rect(code).get_center()
+
+
+static func is_raamstoel(code: String) -> bool:
+	return code.ends_with("A") or code.ends_with("K")
+
+
+func alle_stoelen() -> Array:
+	var a := []
+	for rij in STOEL_RIJEN:
+		for l in STOEL_LETTERS:
+			a.append("%d%s" % [rij, l])
+	return a
+
+
+## Wie zitten er al? Elke keer als je een vlucht gaat boeken, is het anders.
+func maak_bezet() -> void:
+	bezet.clear()
+	for c in alle_stoelen():
+		if randf() < 0.4:
+			bezet.append(c)
+
+
+## De cabine: alle stoelen zijn vast, behalve die van jou (daar ga je op zitten).
+func _maak_cabine() -> void:
+	var vast := []
+	for c in alle_stoelen():
+		if c != stoel:
+			vast.append(stoel_rect(c))
+	kamers.cabine.floors[0].vast = vast
+	kamers.cabine.floors[0].plekken = [{"p": stoel_plek(stoel),
+		"t": func():
+			if vlucht_t < 0:
+				return "Stoel %s: gaan zitten" % stoel
+			if is_raamstoel(stoel):
+				return "Stoppen met kijken" if raam_kijken else "Uit het raampje kijken"
+			return "Je zit op %s. Geniet van de vlucht!" % stoel,
+		"f": func():
+			if vlucht_t < 0:
+				vlucht_t = 0
+				raam_kijken = false
+			elif is_raamstoel(stoel):
+				raam_kijken = not raam_kijken
+			else:
+				zeg("Je zit niet bij het raam. Volgende keer een raamstoel (A of K) kiezen!")}]
+
+
+func koop_ticket(n: int, gekozen := "") -> void:
 	var prijs: int = Stad.LANDEN[n].prijs
 	if n == Stad.land:
 		zeg("Daar ben je al!")
@@ -847,6 +906,8 @@ func koop_ticket(n: int) -> void:
 		geld -= prijs
 		ticket = n
 		controle = 0
+		if gekozen != "":
+			stoel = gekozen
 		zeg("Ticket naar %s gekocht (-€%d)! Ga nu door de beveiliging." % [Stad.LANDEN[n].naam, prijs])
 
 

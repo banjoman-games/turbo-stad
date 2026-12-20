@@ -88,8 +88,8 @@ func _draw() -> void:
 		_ring(spel.rit.doel, 30 + sin(tt * 1.5) * 5, Color("#7dff8a"), "TAXI", 14)
 
 	# Eigen garages, inbraakhuizen, bank, villa en het huis van Ronnie
-	for g in (spel.garages if thuis else []):
-		if not zicht.has_point(g.pos) or (g.eigenaar == 1 and not spel.ronnie_huis):
+	for g in spel.garages:
+		if g.land != Stad.land or not zicht.has_point(g.pos) or (g.eigenaar == 1 and not spel.ronnie_huis):
 			continue
 		draw_rect(Rect2(g.pos - Vector2(26, 22), Vector2(52, 44)), Color("#4b5563"))
 		for k in 5:
@@ -104,9 +104,13 @@ func _draw() -> void:
 	if thuis and zicht.has_point(Spel.BANK):
 		draw_arc(Spel.BANK, 20, 0, TAU, 32, Color("#14532d"), 4)
 		Teken.tekst(self, Spel.BANK, "€", 16, Color("#14532d"))
-	if thuis:
+	if Stad.land == Stad.VILLA_LAND:
 		_stippelcirkel(Spel.VILLA, 20, Color("#ffd23f"))
-		_stippelcirkel(Spel.RHUIS, 20, Color("#ff8a1f"))
+	if Stad.land == Stad.RHUIS_LAND:
+		_stippelcirkel(Spel.RHUIS, 20, Color("#ff8a1f"), "" if spel.ronnie_huis else "te koop", 11)
+	if not thuis and spel.missie == null:
+		_ring(Spel.LAND_BORD, 22 + sin(tt) * 3, Color("#c77dff"), "KLUS", 13)
+	if thuis:
 		_ring(Spel.RACE_START, 24 + sin(tt) * 3, Color("#ff8a1f"), "RACE", 13)
 
 	# Racers op het circuit

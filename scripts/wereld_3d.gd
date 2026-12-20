@@ -777,6 +777,23 @@ func _maak_oost(st: SurfaceTool, gevels: SurfaceTool, bomen: SurfaceTool) -> voi
 				_voeg_toe(st, _cilinder_arrays(26, 26, 8, 16), Color("#d9a441"), Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(r.position.x + 20, 160, r.position.y - 12) * S))
 				_voeg_toe(st, _cilinder_arrays(27, 27, 5, 16), Color("#7a3b2b"), Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(r.position.x + 20, 160, r.position.y - 6) * S))
 				_bord("TURBO BURGER", Color("#e8412c"), Vector3(m.x, h + 40, m.y))
+			"villa":
+				var huis := Rect2(r.position, Vector2(r.size.x * 0.62, r.size.y))
+				var hm := huis.get_center()
+				_gebouw(gevels, Vector3(huis.size.x, h, huis.size.y), kleur, Vector3(hm.x, h / 2, hm.y), 0.81)
+				_doos(st, Vector3(huis.size.x + 16, 5, huis.size.y + 16), e.dak, Vector3(hm.x, h + 2, hm.y))   # plat dak met overstek
+				var bad := Rect2(r.position.x + r.size.x * 0.66, r.position.y + 30, r.size.x * 0.3, r.size.y - 60)
+				var bm := bad.get_center()
+				_doos(st, Vector3(bad.size.x + 12, 3, bad.size.y + 12), Color("#e9e4d8"), Vector3(bm.x, 1.5, bm.y))
+				_doos(st, Vector3(bad.size.x, 3.4, bad.size.y), Color("#38bdf8"), Vector3(bm.x, 1.7, bm.y))
+				for k in 3:
+					_doos(st, Vector3(12, 4, 26), Color("#ff7ab0") if k % 2 else Color("#ffd23f"), Vector3(bad.position.x + 10 + k * 18, 3, bad.end.y + 23))
+				_bord("VILLA BRAM", Color("#111827"), Vector3(hm.x, h + 40, hm.y))
+			"rhuis":
+				_gebouw(gevels, Vector3(r.size.x, h, r.size.y), kleur, Vector3(m.x, h / 2, m.y), zaad)
+				_schuin_dak(st, r.grow(5), h, r.size.y * 0.45, e.dak)
+				_doos(st, Vector3(18, 30, 18), Color("#5b3a29"), Vector3(r.position.x + r.size.x * 0.75, h + 22, r.position.y + 30))
+				_bord("HUIS VAN RONNIE" if spel.ronnie_huis else "TE KOOP", Color("#c2410c"), Vector3(m.x, h + r.size.y * 0.45 + 30, m.y))
 			"terminal":
 				_gebouw(gevels, Vector3(r.size.x, h, r.size.y), kleur, Vector3(m.x, h / 2, m.y), 0.21)
 				_doos(st, Vector3(r.size.x + 16, 5, r.size.y + 8), Color("#9aa1ab"), Vector3(m.x, h + 2, m.y))
@@ -934,6 +951,13 @@ func _maak_parkeer_en_poort(st: SurfaceTool) -> void:
 		_doos(st, Vector3(10, 26, 10), Color("#e8412c"), Vector3(x, 13, poort.position.y + 28))
 		_doos(st, Vector3(10.4, 4, 10.4), Color.WHITE, Vector3(x, 18, poort.position.y + 28))
 	if not Spel.thuisland():
+		# Klussenbord tegenover de terminal
+		var kb := Spel.LAND_BORD
+		for dx in [-16.0, 16.0]:
+			_doos(st, Vector3(3, 30, 3), Color("#6b4a2a"), Vector3(kb.x + dx, 15, kb.y - 30))
+		_doos(st, Vector3(44, 26, 3), Color("#8a5a3a"), Vector3(kb.x, 36, kb.y - 30))
+		_doos(st, Vector3(36, 18, 3.6), Color("#f5e6c8"), Vector3(kb.x, 36, kb.y - 30))
+		_bord("KLUSSEN", Color("#7c3aed"), Vector3(kb.x, 66, kb.y - 30))
 		return
 	var r := Rect2(Vector2(Stad.PARKEERPLAATS.position) * T, Vector2(Stad.PARKEERPLAATS.size) * T)
 	var bord := Vector2(r.position.x + 24, r.position.y + 158)
@@ -2166,17 +2190,21 @@ func _werk_lucht_bij(uur: float, dk: float) -> void:
 func _maak_schijven() -> void:
 	var plekken := [[Spel.THUIS, "#7dff8a"], [Spel.ZIEKENHUIS, "#ff4d5e"], [Spel.GARAGE, "#5df2ff"],
 		[Spel.GYM, "#ff9f1c"], [Spel.MISSIEBORD, "#c77dff"], [Spel.HANGAR, "#ffd23f"], [Spel.RACE_START, "#ff8a1f"],
-		[Spel.HELIWINKEL, "#ffd23f"], [Spel.BANK, "#14532d"], [Spel.VILLA, "#ffd23f"],
-		[Spel.RHUIS, "#ff8a1f"], [Spel.BRIEVENBUS, "#e11d48"], [Spel.TERMINAL, "#2f80ed"]]
+		[Spel.HELIWINKEL, "#ffd23f"], [Spel.BANK, "#14532d"], [Spel.BRIEVENBUS, "#e11d48"], [Spel.TERMINAL, "#2f80ed"]]
 	if not Spel.thuisland():
-		plekken = [[Spel.HANGAR, "#ffd23f"], [Spel.HELIWINKEL, "#ffd23f"], [Spel.TERMINAL, "#2f80ed"]]
+		plekken = [[Spel.HANGAR, "#ffd23f"], [Spel.HELIWINKEL, "#ffd23f"], [Spel.TERMINAL, "#2f80ed"], [Spel.LAND_BORD, "#c77dff"]]
+	if Stad.land == Stad.VILLA_LAND:
+		plekken.append([Spel.VILLA, "#ffd23f"])
+	if Stad.land == Stad.RHUIS_LAND:
+		plekken.append([Spel.RHUIS, "#ff8a1f"])
+	for g in spel.garages:
+		if g.land == Stad.land:
+			plekken.append([g.pos, "#9ca3af"])
 	for st in spel.stations:
 		plekken.append([st.pos, "#ff5dd2"])
 	if Spel.thuisland():
 		for hp in Spel.INBRAAK_HUIZEN:
 			plekken.append([hp, "#e8412c"])
-		for g in spel.garages:
-			plekken.append([g.pos, "#9ca3af"])
 	var schijf := CylinderMesh.new()
 	schijf.top_radius = 20 * S
 	schijf.bottom_radius = 20 * S

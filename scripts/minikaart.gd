@@ -83,6 +83,15 @@ func _draw() -> void:
 		draw_arc(d, 6 + sin(nu / 150.0) * 2, 0, TAU, 20, kleur, 1.5)
 	# Belangrijke gebouwen
 	_blokje(Spel.TERMINAL, Color("#2f80ed"))
+	if not Spel.thuisland():
+		_blokje(Spel.LAND_BORD, Color("#c77dff"))
+	if Stad.land == Stad.VILLA_LAND:
+		_blokje(Spel.VILLA, Color("#111827"))
+	if Stad.land == Stad.RHUIS_LAND:
+		_blokje(Spel.RHUIS, Color("#ff8a1f"))
+	for g in spel.garages:
+		if g.land == Stad.land and spel._eigen_garage_ok(g):
+			_blokje(g.pos, Color("#7dff8a"), 4)
 	if Spel.thuisland():
 		_teken_thuis_plekken()
 	# Je route naar de gekozen bestemming
@@ -97,14 +106,9 @@ func _teken_thuis_plekken() -> void:
 	_blokje(Spel.ZIEKENHUIS, Color("#ff4d5e"))
 	for bureau in Spel.POLITIEBUREAUS:
 		_blokje(bureau, Color("#5b8cff"))
-	for g in spel.garages:
-		if spel._eigen_garage_ok(g):
-			_blokje(g.pos, Color("#7dff8a"), 4)
 	_blokje(Spel.BANK, Color("#14532d"))
 	for h in Spel.INBRAAK_HUIZEN:
 		_blokje(h, Color("#e8412c"), 4)
-	_blokje(Spel.VILLA, Color("#111827"))
-	_blokje(Spel.RHUIS, Color("#ff8a1f"))
 	_blokje(Spel.GEVANGENIS_DEUR, Color("#d1d5db"))
 	# Het spoor, de stations en de treinen
 	var a := _op_kaart(Vector2(Spel.SPOOR_X0, Spel.SPOOR_Y0))

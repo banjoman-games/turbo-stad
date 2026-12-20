@@ -69,6 +69,7 @@ func open(nieuw: String) -> void:
 func sluit() -> void:
 	if not visible:
 		return
+	_ticket_land = -1
 	if soort == "eigen_garage":
 		spel.garage_nu = -1
 	spel.telefoon_chat = ""
@@ -479,7 +480,26 @@ func _bouw_missie() -> void:
 	_knop("Later", sluit, false, Color("#d6203a"), g)
 
 
+func _bouw_landmissie() -> void:
+	_rand(Color("#c77dff"), 460)
+	_titel("Klussen in " + Stad.LANDEN[Stad.land].naam, Color("#c77dff"))
+	_tekst("Verdien hier geld. Elke klus kun je zo vaak doen als je wilt.", Color.WHITE, 15)
+	var lijst: Array = spel.LAND_MIS.get(Stad.land, [])
+	for i in lijst.size():
+		var M: Dictionary = lijst[i]
+		_rij(M.n, M.d + " (%d sec)" % M.lim, "€%d" % M.r, func():
+			sluit()
+			spel.start_land_missie(i))
+	_knop("Sluiten", sluit, false, Color("#d6203a"))
+
+
+var _ticket_land := -1   ## gekozen bestemming; dan laat het venster de stoelen zien
+
+
 func _bouw_tickets() -> void:
+	if _ticket_land >= 0:
+		_bouw_stoelkeuze()
+		return
 	_rand(Color("#2f80ed"), 460)
 	_titel("Turbo Air", Color("#2f80ed"))
 	_tekst("Waar wil je heen? Je hebt €%d." % spel.geld, Color.WHITE, 16)
@@ -490,9 +510,38 @@ func _bouw_tickets() -> void:
 			continue
 		var l: Dictionary = Stad.LANDEN[i]
 		_rij(("✈ " if i != 0 else "🏠 ") + l.naam, l.uitleg, "€%d" % l.prijs, func():
-			spel.koop_ticket(i)
-			sluit(), spel.geld < l.prijs or spel.ticket == i)
+			_ticket_land = i
+			spel.maak_bezet()
+			_bouw(), spel.geld < l.prijs or spel.ticket == i)
 	_knop("Sluiten", sluit, false, Color("#d6203a"))
+
+
+## Stoel kiezen: een plattegrond van de cabine. Blauw = bij het raam, grijs = bezet.
+func _bouw_stoelkeuze() -> void:
+	_rand(Color("#2f80ed"), 620)
+	_titel("Kies je stoel", Color("#2f80ed"))
+	_tekst("Vlucht naar %s. Blauwe stoelen (A en K) zitten bij het raam: daar kun je naar buiten kijken!" % Stad.LANDEN[_ticket_land].naam, Color.WHITE, 15)
+	var g := _raster(12)
+	g.add_theme_constant_override("h_separation", 4)
+	g.add_theme_constant_override("v_separation", 4)
+	for rij in Spel.STOEL_RIJEN:
+		for k in Spel.STOEL_LETTERS.size():
+			if k == 3 or k == 7:  # gangpad
+				var gang := Control.new()
+				gang.custom_minimum_size = Vector2(14, 0)
+				g.add_child(gang)
+			var code := "%d%s" % [rij, Spel.STOEL_LETTERS[k]]
+			var vol: bool = code in spel.bezet
+			var raam := Spel.is_raamstoel(code)
+			var b := _knop("✕" if vol else code, func():
+				spel.koop_ticket(_ticket_land, code)
+				_ticket_land = -1
+				sluit(), vol, Color("#2f80ed") if raam else Color("#6b7280"), g)
+			b.custom_minimum_size = Vector2(44, 34)
+			b.add_theme_font_size_override("font_size", 13)
+	_knop("Terug", func():
+		_ticket_land = -1
+		_bouw(), false, Color("#d6203a"))
 
 
 func _bouw_race() -> void:
@@ -589,11 +638,15 @@ func _teken_kaart() -> void:
 	var naar := func(p: Vector2) -> Vector2: return p / (Vector2(Stad.NX, Stad.NY) * Stad.T) * s
 	c.draw_texture_rect(_kaart_tex, Rect2(Vector2.ZERO, s), false)
 	var plekken := [[Spel.THUIS, "#7dff8a", "Thuis"], [Spel.WINKEL, "#ffd23f", "Winkelcentrum"], [Spel.ZIEKENHUIS, "#ff4d5e", "Ziekenhuis"],
-		[Spel.GARAGE, "#5df2ff", "Garage"], [Spel.DEPOT, "#ff8a1f", "Depot"], [Spel.VILLA, "#c77dff", "Villa"],
+		[Spel.GARAGE, "#5df2ff", "Garage"], [Spel.DEPOT, "#ff8a1f", "Depot"],
 		[Spel.BANK, "#7dff8a", "Bank"], [Spel.GYM, "#ff9f1c", "Gym"], [Spel.RACE_START, "#ff8a1f", "Circuit"],
 		[Spel.TERMINAL, "#ffffff", "Luchthaven"], [Spel.GEVANGENIS_DEUR, "#9ca3af", "Gevangenis"]]
 	if not Spel.thuisland():
-		plekken = [[Spel.TERMINAL, "#ffffff", "Luchthaven"]]
+		plekken = [[Spel.TERMINAL, "#ffffff", "Luchthaven"], [Spel.LAND_BORD, "#c77dff", "Klussen"]]
+	if Stad.land == Stad.VILLA_LAND:
+		plekken.append([Spel.VILLA, "#c77dff", "Villa Bram"])
+	if Stad.land == Stad.RHUIS_LAND:
+		plekken.append([Spel.RHUIS, "#ff8a1f", "Huis van Ronnie"])
 	var font := ThemeDB.fallback_font
 	for st in spel.stations:
 		c.draw_circle(naar.call(st.pos), 4, Color("#ff5dd2"))

@@ -52,6 +52,12 @@ const LANDEN := [
 	{"naam": "Megastad", "uitleg": "Een gigantische wereldstad met torens tot in de wolken en een groot stadspark.", "prijs": 150},
 	{"naam": "Palmeiland", "uitleg": "Een tropisch eiland met palmbomen, witte stranden en vrolijke huisjes.", "prijs": 150},
 ]
+## Villa Bram staat op Palmeiland, het huis van Rappe Ronnie in Megastad (bouwblokken).
+const VILLA_LAND := 2
+const VILLA_BLOK := Vector2i(3, 2)
+const RHUIS_LAND := 1
+const RHUIS_BLOK := Vector2i(2, 7)
+
 ## Het land waar je nu bent. Een static var blijft bewaard als de scene opnieuw wordt geladen.
 static var land := 0
 
@@ -274,6 +280,16 @@ func _maak_ander_land() -> void:
 				continue
 			var px := x0 * T
 			var py := y0 * T
+			if land == VILLA_LAND and Vector2i(bx, by) == VILLA_BLOK:
+				_vul_blok(x0, y0)
+				extra.append({"rect": Rect2(px + 6, py + 6, s - 12, s - 12), "h": 70, "kleur": Color("#f5f5f4"),
+					"soort": "villa", "zaad": 0.5, "dak": Color("#e9e4d8")})
+				continue
+			if land == RHUIS_LAND and Vector2i(bx, by) == RHUIS_BLOK:
+				_vul_blok(x0, y0)
+				extra.append({"rect": Rect2(px + 6, py + 6, s - 12, s - 12), "h": 45, "kleur": Color("#e9a15b"),
+					"soort": "rhuis", "zaad": 0.4, "dak": Color("#7a3b2b")})
+				continue
 			if land == 1:
 				# Groot stadspark in het midden (ook over de wegen ertussen)
 				if bx >= 6 and bx <= 8 and by >= 4 and by <= 6:
@@ -356,8 +372,6 @@ func _bijzonder_gebouw(bx: int, by: int) -> String:
 		Vector2i(8, 2), Vector2i(1, 8), Vector2i(4, 4): return "politie"
 		Vector2i(3, 5), Vector2i(6, 5), Vector2i(4, 9): return "woonhuis"
 		Vector2i(6, 6): return "bank"
-		Vector2i(5, 7): return "villa"
-		Vector2i(2, 6): return "rhuis"
 		Vector2i(10, 1): return "gevangenis"
 		Vector2i(2, 0): return "depot"
 		Vector2i(3, 2): return "ziekenhuis"
