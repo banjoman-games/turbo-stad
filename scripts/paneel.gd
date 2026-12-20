@@ -351,20 +351,18 @@ func _bouw_gym() -> void:
 		tik.focus_mode = Control.FOCUS_NONE
 		return
 	var moe := spel.energie < 15
-	var honger := spel.eten < 15
 	_tekst("Train hard en word sneller en sterker! Je hebt €%d." % spel.geld)
 	for r in [["spd", "Loopband (sneller)", "Je loopt en rent sneller als poppetje."],
 			["str", "Gewichten (sterker)", "Je krijgt minder schade en je buit bij beroven wordt groter."]]:
 		var k: String = r[0]
 		var l: int = spel.fit[k]
 		_rij("%s %s" % [r[1], _niveau(l, Spel.FIT_MAX)], r[2], "Max!" if l >= Spel.FIT_MAX else "€%d" % _gym_prijs(l),
-			func(): _start_training(k), l >= Spel.FIT_MAX or spel.geld < _gym_prijs(l) or moe or honger)
+			func(): _start_training(k), l >= Spel.FIT_MAX or spel.geld < _gym_prijs(l) or moe)
+	_tekst("Stamina %s: die krijg je door te eten. Hoe meer stamina, hoe langer je kunt rennen." % _niveau(spel.fit.sta, Spel.FIT_MAX), Color("#ffd23f"))
 	if moe:
 		_tekst("Je bent te moe om te trainen. Ga eerst slapen!", Color("#ff8a8a"))
-	elif honger:
-		_tekst("Je hebt te veel honger om te trainen. Eet eerst wat!", Color("#ff8a8a"))
 	else:
-		_tekst("Trainen kost wat energie en maakt je hongerig.", Color(1, 1, 1, 0.8))
+		_tekst("Trainen kost wat energie.", Color(1, 1, 1, 0.8))
 	_knop("Weggaan", sluit, false, Color("#d6203a"))
 
 
@@ -389,7 +387,6 @@ func _einde_training(gelukt: bool) -> void:
 	var k: String = _gym.k
 	_gym = null
 	spel.energie = maxf(0, spel.energie - 12)
-	spel.eten = maxf(0, spel.eten - 12)
 	if gelukt:
 		spel.fit[k] += 1
 		spel.opslaan()

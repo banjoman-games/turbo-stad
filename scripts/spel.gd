@@ -514,7 +514,6 @@ func _terug(s: String) -> void:
 	politie.clear()
 	bust = 0
 	leven = 100
-	eten = maxf(eten, 60)
 
 
 # ------------------------------------------------------------------ circuitrace
@@ -1322,12 +1321,12 @@ func opslaan() -> void:
 	var p := []
 	for c in personages:
 		p.append({"pos": [c.pos.x, c.pos.y] if c.pos != null else null, "out": c.out})
-	var d := {"geld": geld, "kluis": kluis, "bezorgd": bezorgd, "missies": missies_klaar, "leven": leven, "eten": eten,
+	var d := {"geld": geld, "kluis": kluis, "bezorgd": bezorgd, "missies": missies_klaar, "leven": leven,
 		"energie": energie, "tas": tas, "koelkast": koelkast, "kleur": auto_kleur.to_html(false), "tijd": spel_min,
 		"upgrades": upgrades, "voorraad": voorraad, "vliegtuig": heb_vliegtuig, "heli": heb_heli, "outfit": outfit,
 		"rugtas": rugtas, "verkennen": verkenmodus, "ronnie_huis": ronnie_huis, "garages": g, "personage": personage,
 		"personages": p, "naam": namen[0], "post": post, "rc": rc_bezit, "rc_keuze": rc_keuze, "rc_dag": rc_dag,
-		"chat": chat, "ongelezen": ongelezen, "fit": fit, "land": Stad.land, "ticket": ticket, "t": Time.get_unix_time_from_system()}
+		"chat": chat, "ongelezen": ongelezen, "fit": fit, "sta_xp": sta_xp, "land": Stad.land, "ticket": ticket, "t": Time.get_unix_time_from_system()}
 	var f := FileAccess.open(opslag_pad(opslag), FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(d))
@@ -1343,7 +1342,6 @@ func laad(n: int) -> bool:
 	bezorgd = int(d.get("bezorgd", 0))
 	missies_klaar = int(d.get("missies", 0))
 	leven = maxf(20, d.get("leven", 100))
-	eten = d.get("eten", 100)
 	energie = d.get("energie", 100)
 	tas = int(d.get("tas", 0))
 	koelkast = int(d.get("koelkast", 2))
@@ -1385,6 +1383,8 @@ func laad(n: int) -> bool:
 	if d.has("fit"):
 		fit.spd = mini(FIT_MAX, int(d.fit.spd))
 		fit.str = mini(FIT_MAX, int(d.fit.str))
+		fit.sta = mini(FIT_MAX, int(d.fit.get("sta", 0)))
+	sta_xp = float(d.get("sta_xp", 0))
 	if d.get("vliegtuig", false) and not heb_vliegtuig:
 		heb_vliegtuig = true
 		geparkeerd.append({"pos": VLIEGTUIG_PLEK + Vector2(0, 40), "hoek": 0.0, "type": "sedan", "kleur": auto_kleur, "soort": "vliegtuig", "hp": 100, "eigen": true})

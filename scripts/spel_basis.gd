@@ -139,7 +139,7 @@ const GAD := [
 	{"k": "ballon", "n": "Waterballon", "p": 40, "q": 5, "d": "Gooi vooruit. Een geraakte politieauto staat even stil."},
 	{"k": "olie", "n": "Oliespoor", "p": 50, "q": 3, "d": "Laat een gladde plek achter. Politie slipt erop."},
 	{"k": "rook", "n": "Rookbom", "p": 80, "q": 2, "d": "Grote rookwolk. Politie in de buurt raakt je kwijt (1 ster minder)."},
-	{"k": "burger", "n": "Hamburger", "p": 15, "q": 0, "d": "Meteen opeten: honger +50, leven +10."},
+	{"k": "burger", "n": "Hamburger", "p": 15, "q": 0, "d": "Meteen opeten: stamina +50, leven +10."},
 	{"k": "spuit", "n": "Nieuwe lak", "p": 150, "q": 0, "d": "Je auto krijgt een andere kleur. Alle sterren weg!"},
 	{"k": "tas", "n": "Boodschappen", "p": 25, "q": 0, "d": "3 maaltijden. Leg ze thuis in de koelkast."},
 	{"k": "koffie", "n": "Koffie", "p": 10, "q": 0, "d": "Je bent weer wat wakkerder (slaap +35)."},
@@ -193,14 +193,14 @@ var in_rem := false
 var in_stuur := 0.0
 var in_turbo := false
 
-# --- leven, eten, slaap en je auto
+# --- leven, slaap en je auto
 var leven := 100.0
-var eten := 100.0
 var energie := 100.0
 var knipper := 0               ## je ogen vallen even dicht (als je heel moe bent)
 var auto_hp := 100.0           ## hoe heel je auto is
 var upgrades := {"motor": 0, "turbo": 0, "pantser": 0, "banden": 0}
-var fit := {"spd": 0, "str": 0}  ## sportschool: sneller en sterker
+var fit := {"spd": 0, "str": 0, "sta": 0}  ## sportschool: sneller en sterker; sta = stamina (door te eten)
+var sta_xp := 0.0   ## stamina-punten op weg naar het volgende niveau (zie eet())
 const FIT_MAX := 5
 var outfit := {"shirt": "#e8412c", "pants": "#2b2b3a", "hair": "#5a3a1a", "hat": "geen", "helm": true, "vest": true}
 var _over := false             ## GEPAKT! of K.O. staat in beeld
@@ -480,7 +480,8 @@ func _loop() -> void:
 			richting = richting.normalized()
 			hoek = richting.angle()
 	var beweegt := richting.length() > 0.01
-	turbo = maxf(0, turbo - 0.006) if rennen and beweegt else minf(1, turbo + 0.003)
+	# Meer stamina (door te eten): je rent langer en bent sneller uitgerust
+	turbo = maxf(0, turbo - 0.006 * (1 - 0.15 * fit.sta)) if rennen and beweegt else minf(1, turbo + 0.003 * (1 + 0.2 * fit.sta))
 	if beweegt:
 		loop_fase += sp
 	# Over een hek klimmen: eerst omhoog klimmen, dan eroverheen, dan springen

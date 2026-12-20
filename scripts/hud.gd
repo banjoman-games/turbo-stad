@@ -1,5 +1,5 @@
 extends CanvasLayer
-## De HUD: geld, klok, je spullen, de opdracht, balkjes (leven, honger, slaap, auto),
+## De HUD: geld, klok, je spullen, de opdracht, balkjes (leven, stamina, slaap, auto),
 ## turbometer, meldingen en knoppen voor menu, telefoon en muziek.
 ## De opmaak staat in scenes/hud.tscn; open die in de editor om te kijken.
 
@@ -37,6 +37,7 @@ var _melding_tween: Tween
 var _dj_tween: Tween
 var _bericht := ""
 var _balk := {}
+var _sta_label: Label
 var _auto_label: Label
 var _opdracht_kleur := Color.WHITE
 
@@ -50,7 +51,7 @@ func _ready() -> void:
 	%MenuKnop.pressed.connect(func(): menu_knop.emit())
 	telefoon_knop_.pressed.connect(func(): telefoon_knop.emit())
 	muziek_knop_.pressed.connect(func(): muziek_knop.emit())
-	for b in [["leven", "Leven", "#e8412c"], ["eten", "Honger", "#ff9f1c"], ["energie", "Slaap", "#5d8cff"], ["auto", "Auto", "#7dff8a"]]:
+	for b in [["leven", "Leven", "#e8412c"], ["eten", "Stamina", "#ff9f1c"], ["energie", "Slaap", "#5d8cff"], ["auto", "Auto", "#7dff8a"]]:
 		var l := Label.new()
 		l.text = b[1]
 		l.add_theme_font_size_override("font_size", 15)
@@ -73,6 +74,8 @@ func _ready() -> void:
 		_balk[b[0]] = p
 		if b[0] == "auto":
 			_auto_label = l
+		if b[0] == "eten":
+			_sta_label = l
 	overlay = preload("res://scripts/hud_overlay.gd").new()
 	overlay.spel = spel
 	add_child(overlay)
@@ -106,7 +109,9 @@ func _process(_delta: float) -> void:
 		_opdracht_kleur = kleur
 		opdracht.add_theme_color_override("font_color", kleur)
 	_balk.leven.value = spel.leven
-	_balk.eten.value = spel.eten
+	# Stamina: hoe ver je bent naar het volgende niveau (vol = hoogste niveau)
+	_balk.eten.value = 100.0 if spel.fit.sta >= Spel.FIT_MAX else spel.sta_xp / spel.sta_nodig() * 100
+	_sta_label.text = "Stamina %d" % spel.fit.sta
 	_balk.energie.value = spel.energie
 	var in_auto := not spel.te_voet
 	_balk.auto.visible = in_auto

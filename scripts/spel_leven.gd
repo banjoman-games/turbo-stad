@@ -1,6 +1,6 @@
 class_name SpelLeven
 extends SpelBasis
-## Deel 2 van de spelwereld: de klok, dag en nacht, honger, slaap en leven,
+## Deel 2 van de spelwereld: de klok, dag en nacht, stamina (eten), slaap en leven,
 ## het ziekenhuis, de haai, de garage (upgrades), eigen garages, kleding en de toeter.
 
 
@@ -41,7 +41,6 @@ var tas := 0                  ## maaltijden in je tas
 var koelkast := 2             ## maaltijden in je koelkast
 var kluis := 0                ## geld in je kluis
 var _moe_gewaarschuwd := false
-var _honger_gewaarschuwd := false
 var water_t := 0              ## hoe lang je al zwemt
 var haai = null               ## Dictionary (x, y, a, cd) of null
 var haai_at_politie := false  ## voor de missie "Haaienmaatje"
@@ -220,16 +219,26 @@ func _leven_tik() -> void:
 		knipper = 40
 	if knipper > 0:
 		knipper -= 1
-	eten = maxf(0, eten - 100.0 / (240 * 60))
-	if eten < 25 and not _honger_gewaarschuwd:
-		_honger_gewaarschuwd = true
-		melding.emit("Je hebt honger!")
-	if eten > 30:
-		_honger_gewaarschuwd = false
-	if eten <= 0:
-		leven = maxf(0, leven - 100.0 / (60 * 60))
 	if leven <= 0:
 		_einde("ko")
+
+
+## Eten geeft stamina-punten. Genoeg punten = een niveau hoger (net als in de sportschool):
+## dan kun je langer rennen. Elk niveau vraagt meer punten (100, 200, 300...).
+func sta_nodig() -> float:
+	return 100.0 * (fit.sta + 1)
+
+
+func eet(punten: float) -> void:
+	if fit.sta >= FIT_MAX:
+		return
+	sta_xp += punten
+	while fit.sta < FIT_MAX and sta_xp >= sta_nodig():
+		sta_xp -= sta_nodig()
+		fit.sta += 1
+		melding.emit("Meer stamina! Je kunt nu langer rennen (niveau %d van %d)" % [fit.sta, FIT_MAX])
+	if fit.sta >= FIT_MAX:
+		sta_xp = 0
 
 
 ## Slapen: leven en slaap vol, en je wordt om 07:00 wakker.

@@ -272,7 +272,6 @@ func _kamer_tik() -> void:
 	energie = maxf(0, energie - 100.0 / (18 * 60 * 60))
 	if knipper > 0:
 		knipper -= 1
-	eten = maxf(0, eten - 100.0 / (240 * 60) * 0.5)
 	if toast_t > 0:
 		toast_t -= 1
 
@@ -290,9 +289,9 @@ func koop_item(i: int) -> void:
 	geld -= it.p
 	match it.k:
 		"burger":
-			eten = minf(100, eten + 50)
+			eet(50)
 			leven = minf(100, leven + 10)
-			zeg("Hamburger op! Honger +50")
+			zeg("Hamburger op! Stamina +50")
 		"spuit":
 			var nieuw := auto_kleur
 			while nieuw == auto_kleur:
@@ -384,7 +383,6 @@ func _vrijlaten() -> void:
 	var J: Dictionary = gevangenis
 	kamer = ""
 	leven = 100
-	eten = maxf(eten, 40)
 	if J.soort == "isle":
 		J.fase = "boot_terug"
 		J.x = (Stad.ISL_X1 + 1) * T + 10
@@ -488,9 +486,8 @@ func _maak_kamers() -> void:
 				tas = 0
 			elif koelkast > 0:
 				koelkast -= 1
-				eten = 100
-				_honger_gewaarschuwd = false
-				zeg("Mmm, lekker! Honger vol. Nog %d in de koelkast." % koelkast)
+				eet(40)
+				zeg("Mmm, lekker! Stamina +40. Nog %d in de koelkast." % koelkast)
 			else:
 				zeg("De koelkast is leeg! Koop boodschappen in de winkel.")}
 
@@ -572,8 +569,8 @@ func _maak_kamers() -> void:
 		{"naam": func(): return "Gevangeniseiland · cel · nog %d uur" % uren_over(),
 			"vast": [_r(20, 20, 160, 70), _r(RW - 200, 20, 60, 60), _r(260, 160, 120, 70)],
 			"plekken": [slaap_cel, {"p": Vector2(320, 260), "t": "Eten", "f": func():
-					eten = 100
-					zeg("Brood en soep. Niet lekker, wel vullend!")},
+					eet(10)
+					zeg("Brood en soep. Niet lekker, wel vullend! Stamina +10")},
 				{"p": Vector2(RW - 170, 110), "t": "Uit het raam kijken", "f": func(): zeg("Je ziet de zee en in de verte de stad...")},
 				naar_luchtplaats]},
 		{"naam": func(): return "Eiland · basketbalveld · nog %d uur · score %d" % [uren_over(), basket_punten], "stijl": "court",
@@ -625,8 +622,8 @@ func _maak_kamers() -> void:
 					energie = minf(100, energie + 10)
 					zeg("Lekker zacht leer... slaap +10")},
 				{"p": Vector2(RW - 45, 110), "t": "Sigaar? Nee, limonade!", "f": func():
-					eten = minf(100, eten + 20)
-					zeg("Een glas limonade. Honger +20")}]},
+					eet(20)
+					zeg("Een glas limonade. Stamina +20")}]},
 		{"naam": "1e verdieping: slaapkamer met zwembad", "vast": [_r(20, 20, 170, 120), _r(300, 170, 280, 140)],
 			"plekken": [{"p": Vector2(105, 165), "t": "Slapen in het grote bed", "f": slapen},
 				{"p": Vector2(440, 150), "t": "Zwemmen", "f": func():
@@ -652,8 +649,8 @@ func _maak_kamers() -> void:
 					zeg("Even lekker chillen op de zitzak.")}]},
 		{"naam": "Dakterras", "stijl": "stone", "vast": [_r(RW - 170, 30, 120, 60), _r(RW / 2 - 60, RH / 2 - 30, 120, 60), _r(40, 30, 60, 60)],
 			"plekken": [{"p": Vector2(RW - 110, 120), "t": "Barbecue: iets lekkers grillen", "f": func():
-					eten = minf(100, eten + 30)
-					zeg("Mmm, een worstje van de barbecue! Honger +30.")},
+					eet(30)
+					zeg("Mmm, een worstje van de barbecue! Stamina +30.")},
 				{"p": Vector2(70, 120), "t": "Door de telescoop kijken", "f": func():
 					zeg("Je ziet de sterren en de maan boven Turbo Stad!" if donker() > 0.5 else "Je ziet in de verte het vliegveld en de treinen rijden.")},
 				{"p": Vector2(RW / 2, RH / 2 + 70), "t": "Zonnen op het terras", "f": func(): zeg("Heerlijk in het zonnetje. Ronnie geniet van zijn vrijheid.")}]},
@@ -675,18 +672,18 @@ func _maak_kamers() -> void:
 				zeg("Te weinig geld! Je hebt €%d." % geld)
 				return
 			geld -= prijs
-			eten = minf(100, eten + honger)
+			eet(honger)
 			energie = minf(100, energie + slaap)
 			zeg(tekst)}
 	var plekken_ff: Array = [
-		bestel.call("Burgermenu", 8, 60, 0, "Mmm, een dikke Turbo Burger met patat! Honger +60"),
-		bestel.call("Patatje", 4, 25, 0, "Krokante patat met mayo! Honger +25"),
-		bestel.call("Milkshake", 5, 10, 12, "Koude aardbeienshake! Honger +10, slaap +12"),
-		bestel.call("Kindermenu", 6, 35, 0, "Kindermenu met een speeltje: een mini-raceautootje! Honger +35"),
+		bestel.call("Burgermenu", 8, 60, 0, "Mmm, een dikke Turbo Burger met patat! Stamina +60"),
+		bestel.call("Patatje", 4, 25, 0, "Krokante patat met mayo! Stamina +25"),
+		bestel.call("Milkshake", 5, 10, 12, "Koude aardbeienshake! Stamina +10, slaap +12"),
+		bestel.call("Kindermenu", 6, 35, 0, "Kindermenu met een speeltje: een mini-raceautootje! Stamina +35"),
 	]
 	for k in plekken_ff.size():
 		plekken_ff[k].p = Vector2(140 + k * 120, 150)
-	var ijs: Dictionary = bestel.call("IJsje", 3, 8, 6, "Een softijsje met spikkels! Honger +8, slaap +6")
+	var ijs: Dictionary = bestel.call("IJsje", 3, 8, 6, "Een softijsje met spikkels! Stamina +8, slaap +6")
 	ijs.p = Vector2(RW - 110, 160)
 	plekken_ff.append(ijs)
 	plekken_ff.append({"p": Vector2(140, RH - 55), "t": "In de ballenbak springen", "f": func():
@@ -817,8 +814,8 @@ func _maak_kamers() -> void:
 						zeg("Je hebt niet genoeg geld.")
 					else:
 						geld -= 5
-						eten = minf(100, eten + 15)
-						zeg("Mmm, een zak drop! (-€5)")}]},
+						eet(15)
+						zeg("Mmm, een zak drop! Stamina +15 (-€5)")}]},
 	]}
 
 	# Verdieping 1: de lange gang met de gates. Een tussenmuur zorgt dat je eerst helemaal naar

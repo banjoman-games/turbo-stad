@@ -607,6 +607,7 @@ func _vloer_gym_0() -> void:
 	R(RW / 2 - 110, RH - 172, 220, 52, "#000a")
 	label("Snelheid " + "●".repeat(spel.fit.spd) + "○".repeat(Spel.FIT_MAX - spel.fit.spd), RW / 2, RH - 154, "#fff", 14)
 	label("Kracht " + "●".repeat(spel.fit.str) + "○".repeat(Spel.FIT_MAX - spel.fit.str), RW / 2, RH - 132, "#fff", 14)
+	label("Stamina " + "●".repeat(spel.fit.sta) + "○".repeat(Spel.FIT_MAX - spel.fit.sta), RW / 2, RH - 110, "#fff", 14)
 
 
 func _vloer_rcshop_0() -> void:
