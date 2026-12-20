@@ -777,6 +777,16 @@ func _maak_oost(st: SurfaceTool, gevels: SurfaceTool, bomen: SurfaceTool) -> voi
 				_voeg_toe(st, _cilinder_arrays(26, 26, 8, 16), Color("#d9a441"), Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(r.position.x + 20, 160, r.position.y - 12) * S))
 				_voeg_toe(st, _cilinder_arrays(27, 27, 5, 16), Color("#7a3b2b"), Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(r.position.x + 20, 160, r.position.y - 6) * S))
 				_bord("TURBO BURGER", Color("#e8412c"), Vector3(m.x, h + 40, m.y))
+			"depot", "winkelcentrum", "gym":
+				_gebouw(gevels, Vector3(r.size.x, h, r.size.y), kleur, Vector3(m.x, h / 2, m.y), zaad)
+				_doos(st, Vector3(r.size.x + 10, 8, r.size.y + 10), e.dak, Vector3(m.x, h + 2, m.y))   # dakrand
+				if e.soort == "winkelcentrum":
+					_doos(st, Vector3(80, 24, 50), Color("#9fd8ff"), Vector3(m.x, h + 14, m.y))         # glazen koepel
+				elif e.soort == "depot":
+					for k in 4:
+						_doos(st, Vector3(26, 20, 22), Color("#c08a4a"), Vector3(r.position.x + 37 + k * 40, h + 12, r.position.y + 41))
+				var naam: String = {"depot": "PAKKETDEPOT", "winkelcentrum": "WINKELCENTRUM", "gym": "SPORTSCHOOL"}[e.soort]
+				_bord(naam, e.dak, Vector3(m.x, h + 46, m.y))
 			"villa":
 				var huis := Rect2(r.position, Vector2(r.size.x * 0.62, r.size.y))
 				var hm := huis.get_center()
@@ -2201,7 +2211,8 @@ func _maak_schijven() -> void:
 		[Spel.GYM, "#ff9f1c"], [Spel.MISSIEBORD, "#c77dff"], [Spel.HANGAR, "#ffd23f"], [Spel.RACE_START, "#ff8a1f"],
 		[Spel.HELIWINKEL, "#ffd23f"], [Spel.BANK, "#14532d"], [Spel.BRIEVENBUS, "#e11d48"], [Spel.TERMINAL, "#2f80ed"]]
 	if not Spel.thuisland():
-		plekken = [[Spel.HANGAR, "#ffd23f"], [Spel.HELIWINKEL, "#ffd23f"], [Spel.TERMINAL, "#2f80ed"], [Spel.LAND_BORD, "#c77dff"]]
+		plekken = [[Spel.HANGAR, "#ffd23f"], [Spel.HELIWINKEL, "#ffd23f"], [Spel.TERMINAL, "#2f80ed"], [Spel.LAND_BORD, "#c77dff"],
+			[Spel.GYM, "#ff9f1c"]]
 	if Stad.land == Stad.VILLA_LAND:
 		plekken.append([Spel.VILLA, "#ffd23f"])
 	if Stad.land == Stad.RHUIS_LAND:

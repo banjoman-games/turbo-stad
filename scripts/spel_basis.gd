@@ -1086,13 +1086,9 @@ func nieuwe_opdracht() -> void:
 		heeft_doel = false
 		bericht.emit("Verkenmodus: ontdek de stad!")
 		return
-	if not thuisland():
-		heeft_doel = false
-		bericht.emit("Op vakantie in %s! Verken het land. Terug naar huis? Ga naar de luchthaven." % Stad.LANDEN[Stad.land].naam)
-		return
 	heeft_doel = true
 	doel = DEPOT
-	bericht.emit("Haal een pakketje op bij het pakketdepot!")
+	bericht.emit("Haal een pakketje op bij het pakketdepot!" if thuisland() else "Haal een pakketje op bij het pakketdepot van %s!" % Stad.LANDEN[Stad.land].naam)
 
 
 func _check_opdracht() -> void:

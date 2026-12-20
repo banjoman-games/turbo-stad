@@ -66,6 +66,10 @@ const VILLA_LAND := 2
 const VILLA_BLOK := Vector2i(3, 2)
 const RHUIS_LAND := 1
 const RHUIS_BLOK := Vector2i(2, 7)
+## In Megastad en op Palmeiland staan het pakketdepot, het winkelcentrum en de sportschool
+## op dezelfde blokken als in Turbo Stad: dan kloppen de ingangen (Spel.DEPOT, WINKEL, GYM) overal.
+const LAND_GEBOUWEN := {Vector2i(2, 0): ["depot", 60, "#d97706", "#7c2d12"], Vector2i(5, 5): ["winkelcentrum", 70, "#c026d3", "#4a044e"],
+	Vector2i(3, 1): ["gym", 55, "#f97316", "#3b2a1a"]}
 
 ## Het land waar je nu bent. Een static var blijft bewaard als de scene opnieuw wordt geladen.
 static var land := 0
@@ -289,6 +293,12 @@ func _maak_ander_land() -> void:
 				continue
 			var px := x0 * T
 			var py := y0 * T
+			if LAND_GEBOUWEN.has(Vector2i(bx, by)):
+				var g: Array = LAND_GEBOUWEN[Vector2i(bx, by)]
+				_vul_blok(x0, y0)
+				extra.append({"rect": Rect2(px + 6, py + 6, s - 12, s - 12), "h": g[1], "kleur": Color(g[2]),
+					"soort": g[0], "zaad": 0.3, "dak": Color(g[3])})
+				continue
 			if land == VILLA_LAND and Vector2i(bx, by) == VILLA_BLOK:
 				_vul_blok(x0, y0)
 				extra.append({"rect": Rect2(px + 6, py + 6, s - 12, s - 12), "h": 70, "kleur": Color("#f5f5f4"),

@@ -202,9 +202,9 @@ func _draw() -> void:
 		draw_string_outline(font, plek, t.tekst, HORIZONTAL_ALIGNMENT_CENTER, 200, 18, 6, Color.BLACK)
 		draw_string(font, plek, t.tekst, HORIZONTAL_ALIGNMENT_CENTER, 200, 18, Color.WHITE)
 
-	# Winkeldeur
-	if Spel.thuisland():
-		_stippelcirkel(Spel.WINKEL, 24 + sin(tijd) * 3, Color("#ffd23f"), "€", 22)
+	# Winkeldeur en sportschool (in elk land)
+	_stippelcirkel(Spel.WINKEL, 24 + sin(tijd) * 3, Color("#ffd23f"), "€", 22)
+	_stippelcirkel(Spel.GYM, 22 + sin(tijd) * 3, Color("#ff9f1c"), "gym")
 
 	# Turbovlam
 	if not spel.te_voet and spel.boost_actief and not Spel.is_lucht(spel.soort):
@@ -526,7 +526,6 @@ func _rand_rect(r: Rect2, kleur: Color) -> void:
 ## Vaste plekken die er alleen in Turbo Stad zijn.
 func _teken_thuis_plekken(tijd: float) -> void:
 	_stippelcirkel(Spel.GARAGE, 24 + sin(tijd) * 3, Color("#5df2ff"), "garage")
-	_stippelcirkel(Spel.GYM, 22 + sin(tijd) * 3, Color("#ff9f1c"), "gym")
 	_stippelcirkel(Spel.ZIEKENHUIS, 20 + sin(tijd) * 3, Color("#ff4d5e"), "+", 20)
 	_stippelcirkel(Spel.THUIS, 20 + sin(tijd) * 3, Color("#7dff8a"), "deur")
 	for st in spel.stations:

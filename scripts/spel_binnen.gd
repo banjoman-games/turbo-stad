@@ -709,7 +709,7 @@ func _maak_kamers() -> void:
 		else:
 			zeg("Je hebt geen muntje meer!")})
 	kamers.winkelcentrum = {"stijl": "tile", "muur": "#86198f", "geen_trap": true, "floors": [
-		{"naam": "Winkelcentrum De Turbo",
+		{"naam": func(): return ["Winkelcentrum De Turbo", "Megastad Mall", "Palm Plaza"][Stad.land],
 			"vast": [_r(14, 14, RW - 28, 50), _r(RW / 2 - 50, 190, 100, 80), _r(110, 250, 90, 26), _r(RW - 200, 250, 90, 26), _r(30, 120, 40, 40), _r(RW - 70, 120, 40, 40)],
 			"plekken": plekken_wc}]}
 

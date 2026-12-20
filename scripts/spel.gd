@@ -118,6 +118,8 @@ func _physics_process(_delta: float) -> void:
 		# Klussenbord bij de luchthaven: missies om geld te verdienen in dit land
 		if missie == null and not vliegend() and _deur("landbord", LAND_BORD, 30, 70):
 			paneel.emit("landmissie")
+		if missie == null:
+			_check_opdracht()
 		_werk_hint_bij()
 		return
 	if not te_voet and not is_lucht(soort):
@@ -206,7 +208,8 @@ func deuren() -> Array:
 	for h in INBRAAK_HUIZEN:
 		lijst.append([h, "#5b3a29", "deur"])
 	if not thuisland():
-		lijst = [[HANGAR, "#6b4a2a", "hangar"], [TERMINAL, "#2f80ed", "dubbel"]]
+		lijst = [[HANGAR, "#6b4a2a", "hangar"], [TERMINAL, "#2f80ed", "dubbel"], [WINKEL, "#a21caf", "dubbel"],
+			[GYM, "#ff9f1c", "dubbel"], [DEPOT, "#ff8a1f", "garage"]]
 	if Stad.land == Stad.VILLA_LAND:
 		lijst.append([VILLA, "#111827", "dubbel"])
 	if Stad.land == Stad.RHUIS_LAND:
@@ -283,6 +286,11 @@ func _check_deuren() -> void:
 			opslaan()
 		else:
 			melding.emit("Dit huis kost €2000. Ronnie heeft €%d op zak." % geld)
+	# Sportschool en winkelcentrum: in elk land
+	if _deur("gym", GYM, 30, 60):
+		ga_binnen("gym")
+	if _deur("winkel", WINKEL, 32, 50):
+		ga_binnen("winkelcentrum")
 	if not thuisland():
 		return
 	if _deur("thuis", THUIS, 32, 50):
@@ -297,8 +305,6 @@ func _check_deuren() -> void:
 			paneel.emit("station")
 	if pos.distance_to(BRIEVENBUS) < 30 and not brievenbus.is_empty():
 		haal_post()
-	if _deur("gym", GYM, 30, 60):
-		ga_binnen("gym")
 	for i in INBRAAK_HUIZEN.size():
 		if _deur("inbraak%d" % i, INBRAAK_HUIZEN[i], 30, 60):
 			if inbraak_dag[i] == dag():
@@ -307,8 +313,6 @@ func _check_deuren() -> void:
 				begin_inbraak(i)
 	if _deur("bank", BANK, 30, 60):
 		ga_binnen("bank")
-	if _deur("winkel", WINKEL, 32, 50):
-		ga_binnen("winkelcentrum")
 
 
 func _werk_hint_bij() -> void:

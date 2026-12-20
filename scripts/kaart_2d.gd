@@ -495,6 +495,24 @@ func _teken_oost_gebouw(ci: CanvasItem, e: Dictionary) -> void:
 			ci.draw_rect(Rect2(r.get_center() + Vector2(-30, -28), Vector2(60, 7)), Color("#7a3b2b"))
 			ci.draw_rect(Rect2(r.get_center() + Vector2(-30, -21), Vector2(60, 4)), Color("#4fae55"))
 			_tekst(ci, Vector2(r.position.x, r.get_center().y + 40), r.size.x, "TURBO BURGER", 22, Color("#ffd23f"))
+		"depot", "winkelcentrum", "gym":
+			# Pakketdepot, winkelcentrum en sportschool in Megastad en op Palmeiland
+			ci.draw_rect(r, kleur)
+			ci.draw_rect(r.grow(-12), kleur.darkened(0.12))
+			ci.draw_rect(Rect2(r.position, Vector2(r.size.x, 12)), e.dak)
+			ci.draw_rect(r, e.dak, false, 3)
+			if e.soort == "winkelcentrum":
+				ci.draw_rect(Rect2(r.get_center() - Vector2(40, 30), Vector2(80, 50)), Color("#9fd8ff"))   # glazen koepel
+				ci.draw_rect(Rect2(r.get_center() - Vector2(40, 30), Vector2(80, 50)), Color("#e5e7eb"), false, 3)
+			elif e.soort == "depot":
+				for k in 4:  # pakketjes op het dak
+					ci.draw_rect(Rect2(r.position + Vector2(24 + k * 40, 30), Vector2(26, 22)), Color("#c08a4a"))
+			else:
+				ci.draw_rect(Rect2(r.get_center() - Vector2(46, 6), Vector2(92, 12)), Color("#374151"))   # halter
+				ci.draw_circle(r.get_center() - Vector2(46, 0), 18, Color("#111827"))
+				ci.draw_circle(r.get_center() + Vector2(46, 0), 18, Color("#111827"))
+			var naam: String = {"depot": "PAKKETDEPOT", "winkelcentrum": "WINKELCENTRUM", "gym": "SPORTSCHOOL"}[e.soort]
+			_tekst(ci, Vector2(r.position.x, r.end.y - 28), r.size.x, naam, 20, Color.WHITE)
 		"villa":
 			# Witte villa met een plat dak, en rechts een zwembad met ligbedjes
 			var huis := Rect2(r.position, Vector2(r.size.x * 0.62, r.size.y))

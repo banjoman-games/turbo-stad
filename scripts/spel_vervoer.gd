@@ -291,6 +291,14 @@ func _bewakers_tik() -> void:
 
 # ------------------------------------------------------------------ vliegen
 
+## Hoe laag mag je hier vliegen? Boven een gebouw nooit lager dan het dak (anders zit je erin vast).
+func dak_hoogte(p: Vector2) -> float:
+	var h := 0.0
+	for o in BOTS_PUNTEN:
+		h = maxf(h, stad.gebouw_hoogte(p + o))
+	return h / 160.0 + 0.06 if h > 0 else 0.0
+
+
 func grond_ok(p: Vector2) -> bool:
 	var t := stad.tegel_op(p)
 	return t == Stad.WEG or t == Stad.STOEP or t == Stad.PARK or t == Stad.VLIEGVELD
@@ -300,6 +308,15 @@ func _vlieg_beweeg() -> void:
 	if _vlieg_bots > 0:
 		_vlieg_bots -= 1
 	var nieuw := pos + snelheid
+	# Zit je toch in een gebouw (bijvoorbeeld na het laden)? Dan mag je er gewoon uit vliegen.
+	var vast_erin := (hoogte < 0.1 and not _vrij(pos)) or (hoogte >= 0.1 and stad.gebouw_hoogte(pos) > hoogte * 160)
+	if vast_erin:
+		if stad.tegel_op(nieuw) != Stad.MUUR:
+			pos = nieuw
+		if hoogte > 0:
+			hoogte = minf(MAX_HOOGTE, hoogte + 0.02)
+			vlieg_doel = maxf(vlieg_doel, hoogte)
+		return
 	if hoogte < 0.1:
 		if _vrij(nieuw) and stad.tegel_op(nieuw) != Stad.MUUR:
 			pos = nieuw
@@ -380,7 +397,7 @@ func _vliegtuig_tik() -> void:
 			vlieg_doel = maxf(0, vlieg_doel - 0.015)  # te langzaam: je zakt
 		elif sp > 4.6 and vlieg_doel < 0.3:
 			vlieg_doel = 0.3
-		var laagste := 0.0 if grond_ok(pos) else 0.08  # alleen landen op de grond, niet in zee
+		var laagste := maxf(0.0 if grond_ok(pos) else 0.08, dak_hoogte(pos))  # alleen landen op de grond, niet in zee of in een gebouw
 		var doel := maxf(vlieg_doel, laagste)
 		hoogte = move_toward(was, doel, 0.015)
 	if was == 0 and hoogte > 0:
@@ -419,6 +436,8 @@ func _heli_tik() -> void:
 		h = maxf(0.0 if grond_ok(pos) else 0.05, h - 0.02)
 	elif not in_gas and not in_rem and absf(sp) < 0.5:
 		h = maxf(0, h - 0.012) if grond_ok(pos) else maxf(minf(h, 0.4), h - 0.012)
+	if h > 0:
+		h = maxf(h, minf(dak_hoogte(pos), was + 0.02))  # niet in een gebouw zakken
 	hoogte = h
 	if was == 0 and h > 0:
 		melding.emit("Opgestegen!")
